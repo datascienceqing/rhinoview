@@ -7,6 +7,7 @@ import type {
   LiquidityParams,
   MacdParams,
   MovingAverageParams,
+  PutSkewParams,
   RsiParams,
   VpvrParams,
 } from '@shared/types';
@@ -29,6 +30,8 @@ import {
   LIQUIDITY_ZONE_MODES,
   PERIOD_MAX,
   PERIOD_MIN,
+  PUT_SKEW_BOUNDS,
+  PUT_SKEW_MEASURES,
   VPVR_BOUNDS,
 } from './types';
 import type { ConfluenceNumericKey, FvgNumericKey, LiquidityNumericKey } from './types';
@@ -92,6 +95,14 @@ function cvwapError(p: Partial<CvwapParams>): string | null {
   return null;
 }
 
+function putSkewError(p: Partial<PutSkewParams>): string | null {
+  const err = periodError('tenor', p.tenor, PUT_SKEW_BOUNDS.tenor.min, PUT_SKEW_BOUNDS.tenor.max) ??
+    periodError('delta', p.delta, PUT_SKEW_BOUNDS.delta.min, PUT_SKEW_BOUNDS.delta.max);
+  if (err) return err;
+  if (!PUT_SKEW_MEASURES.some((m) => m === p.measure)) return `measure must be one of ${PUT_SKEW_MEASURES.join(', ')}`;
+  return null;
+}
+
 /**
  * The reason `params` are not acceptable for `kind`, or `null` when they are.
  *
@@ -125,6 +136,7 @@ export function checkIndicatorParams(kind: IndicatorKind, params: IndicatorParam
   if (kind === 'confluence') return confluenceError(params as Partial<ConfluenceParams>);
   if (kind === 'fvg') return fvgError(params as Partial<FvgParams>);
   if (kind === 'cvwap') return cvwapError(params as Partial<CvwapParams>);
+  if (kind === 'putskew') return putSkewError(params as Partial<PutSkewParams>);
   if (kind === 'macd') {
     const p = params as Partial<MacdParams>;
     const err =

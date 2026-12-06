@@ -320,6 +320,11 @@ computes it at draw time. `CvwapParams`: decimal `bandMult` 0–10 (0, bands off
 `ohlc` and `ohlcLabels` `off`|`on` (`on`, `off`, `on`). The workspace store refuses any other
 value with `BAD_REQUEST`.
 
+`putskew` (put skew, `src/indicators/putskew.ts`) is a valid `IndicatorKind` for layouts, but
+this endpoint does not serve it: its values come from `GET /api/options/put-skew`.
+`PutSkewParams`: integer `tenor` 7–180 (30), integer `delta` 5–45 (25), `measure`
+`rr`|`ratio`|`premium` (`rr`). The workspace store refuses any other value with `BAD_REQUEST`.
+
 Upstream: `/rest/stocks/technical-indicators/{sma,ema,macd,rsi}`.
 
 ---
@@ -615,3 +620,47 @@ The model uses the `alert-explain` skill.
 - The `facts` event carries the explanation input: `alert`, `trigger`, `status`, `plan`,
   `analysis`, `now`, `age`, `synthetic`, and `dataCheck`. Its `marks` are the lines of the plan.
 - The request counts against the daily limit, like `POST /api/ai/analyze`.
+
+---
+
+## `GET /api/options/put-skew`
+
+Implied volatilities of the option chain at a constant tenor, one value set for each trading
+day. The client draws them as the `putskew` indicator.
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `symbol` | string | yes | A stock or ETF ticker: letters, digits and `.`, 1–10 characters. Index symbols → `BAD_REQUEST`. |
+| `tenor` | integer | yes | Calendar days, 7–180. |
+| `delta` | integer | yes | Wing delta in percent, 5–45. |
+| `from`, `to` | `YYYY-MM-DD` | no | New York dates. `to` defaults to today and cannot be after today. `from` defaults to one year before today and is cut to `PUT_SKEW_MAX_DAYS` (730) before today. |
+
+**Success:** `ApiResult<PutSkewResponse>` (`shared/types.ts`). `points` holds only the days
+with a value. In each point, `put`, `call` and `atm` are decimal IVs, or null when the chain
+did not give that value on that day.
+
+**Errors:** `BAD_REQUEST` for a bad query. `NO_DATA` (404) when massive.com has no daily prices
+or no monthly options for the symbol. `INTERNAL` (500) when the server has no
+`MASSIVE_API_KEY`. Upstream failures map as for `/api/bars`.
+
+**Data source.** The data always comes from massive.com, whatever `DATA_PROVIDER` is. massive.com
+keeps no history of implied volatility, so the server computes it:
+
+1. It uses the two standard monthly expirations around the tenor. It drops the near one when it
+   is less than 7 days away.
+2. For each one, it takes the daily closes of the out-of-the-money contracts on a strike grid
+   around the spot, and finds each IV with Black-Scholes (rate 4%, no dividend yield).
+3. It interpolates the IV linearly in call delta at `1 - delta/100` (put), `delta/100` (call)
+   and 0.5 (ATM). It does not extrapolate.
+4. It interpolates the two expirations to the tenor linearly in total variance.
+
+The spot is the unadjusted daily close, because listed strikes are not split-adjusted.
+
+**Cost and cache.** The first request for a symbol costs about 600 upstream calls for one year
+(measured for SPY and AAPL: 8–9 seconds). The server keeps computed days in memory and in
+`putskew-cache.json`, in the same directory as `WORKSPACE_FILE`. After that, a request costs
+one upstream call plus the new days. Days from the last 3 days are computed again after 30
+minutes.
+
+**Bars.** The client puts the days on the bars with no lookahead. A daily or weekly bar takes
+the last day in its own period. An intraday bar takes the day before its own day.

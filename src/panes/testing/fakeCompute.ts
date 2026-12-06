@@ -204,5 +204,8 @@ export const fakeComputeIndicator: ComputeIndicator = (bars, kind: IndicatorKind
     case 'cvwap':
       // Drawn from the visible bars; no lines.
       return { kind, placement, params, lines: [], warmup: 0 };
+    case 'putskew':
+      // Values come from the server; one null point per bar here.
+      return { kind, placement, params, lines: [{ key: 'value', label: 'Put skew', points: bars.map((b) => ({ time: b.time, value: null })) }], warmup: bars.length };
   }
 };

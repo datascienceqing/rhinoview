@@ -5,10 +5,11 @@
  * in `math.ts`; this file validates, picks the source series, and shapes the result into
  * the frozen `IndicatorSeries` (one point per bar, same times, `null` through warmup).
  */
-import type { Bar, ConfluenceParams, CvwapParams, FvgParams, IndicatorLine, IndicatorSeries, LiquidityParams, MacdParams, MovingAverageParams, RsiParams, VolumeParams, VpvrParams } from '@shared/types';
+import type { Bar, ConfluenceParams, CvwapParams, FvgParams, IndicatorLine, IndicatorSeries, LiquidityParams, MacdParams, MovingAverageParams, PutSkewParams, RsiParams, VolumeParams, VpvrParams } from '@shared/types';
 import { INDICATOR_PLACEMENT } from '@shared/types';
 import { macd as macdKernel, ema, rsi as rsiKernel, sma } from './math';
 import { assertValidParams } from './params';
+import { putSkewLabel } from './putskew';
 import type { ComputeIndicator } from './types';
 
 type PriceSource = NonNullable<MovingAverageParams['source']> | 'volume';
@@ -82,6 +83,13 @@ export const computeIndicator: ComputeIndicator = (bars, kind, params): Indicato
   if (kind === 'cvwap') {
     // Drawn from the visible bars at draw time (convention 11, `cvwap.ts`); no lines here.
     return { kind, placement, params: { ...(params as CvwapParams) }, lines: [], warmup: 0 };
+  }
+
+  if (kind === 'putskew') {
+    // The values come from the server (option prices), not from the bars: `alignPutSkew` in
+    // `putskew.ts` fills them in. Here the line has one null point per bar until then.
+    const { tenor, delta, measure } = params as PutSkewParams;
+    return { kind, placement, params: { tenor, delta, measure }, lines: [toLine('value', putSkewLabel({ tenor, delta, measure }), bars, new Float64Array(n).fill(NaN))], warmup: n };
   }
 
   if (kind === 'vpvr') {
