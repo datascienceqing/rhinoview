@@ -25,6 +25,7 @@ import { effectiveTimeframe, useActiveChart, useWorkspaceStatus } from '../works
 import { CrosshairLegend } from './CrosshairLegend';
 import { StatusMessage } from './StatusMessage';
 import { useI18n } from '../i18n';
+import { usePutSkew } from '../options/usePutSkew';
 import { describeError } from './errorCopy';
 
 export interface ChartPanelProps {
@@ -67,7 +68,9 @@ function LoadedChartPanel({ symbol, timeframe: savedTimeframe, chartType, marker
   // Indicators belong to the active layout, not to the symbol.
   const { chart, setIndicators } = useActiveChart();
   const indicatorState = useIndicators(chart.indicators, setIndicators);
-  const computed = useComputedIndicators(history.bars, indicatorState.indicators);
+  const computedFromBars = useComputedIndicators(history.bars, indicatorState.indicators);
+  // Put skew values come from the server (option prices), not from the bars.
+  const computed = usePutSkew(symbol, isIntraday(timeframe), history.bars, computedFromBars);
   const [paneTops, setPaneTops] = useState<PaneLayout>({});
   // The live chart, for the confluence latch handle; null while there is none.
   const [priceChart, setPriceChart] = useState<PriceChart | null>(null);

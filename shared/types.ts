@@ -90,7 +90,7 @@ export interface Snapshot {
 
 // ───────────────────────────── Indicators ─────────────────────────────
 
-export type IndicatorKind = 'sma' | 'ema' | 'rsi' | 'macd' | 'volume' | 'vpvr' | 'liquidity' | 'confluence' | 'fvg' | 'cvwap';
+export type IndicatorKind = 'sma' | 'ema' | 'rsi' | 'macd' | 'volume' | 'vpvr' | 'liquidity' | 'confluence' | 'fvg' | 'cvwap' | 'putskew';
 
 /** Where an indicator draws: on the price pane, or in its own pane below. */
 export type IndicatorPlacement = 'overlay' | 'separate';
@@ -112,6 +112,8 @@ export const INDICATOR_PLACEMENT: Record<IndicatorKind, IndicatorPlacement> = {
   fvg: 'overlay',
   // VWAP of the visible bars drawn on the price pane, at price levels.
   cvwap: 'overlay',
+  // Option implied volatility, not price: its own pane.
+  putskew: 'separate',
 };
 
 export interface MovingAverageParams {
@@ -222,6 +224,21 @@ export interface CvwapParams {
   ohlcLabels: 'off' | 'on';
 }
 
+/** What the put-skew line shows, from the implied volatilities at the target tenor. */
+export type PutSkewMeasure = 'rr' | 'ratio' | 'premium';
+
+/**
+ * Put skew from the option chain (massive.com), at a constant tenor. `tenor` is calendar
+ * days; `delta` is the wing delta in percent (25 = the 25-delta put and call). `measure`:
+ * 'rr' is put IV minus call IV, 'premium' is put IV minus ATM IV (both in volatility
+ * points), and 'ratio' is put IV divided by ATM IV.
+ */
+export interface PutSkewParams {
+  tenor: number;
+  delta: number;
+  measure: PutSkewMeasure;
+}
+
 export interface MacdParams {
   fastPeriod: number;
   slowPeriod: number;
@@ -237,7 +254,8 @@ export type IndicatorParams =
   | LiquidityParams
   | ConfluenceParams
   | FvgParams
-  | CvwapParams;
+  | CvwapParams
+  | PutSkewParams;
 
 /**
  * One point of a computed indicator line.
@@ -996,4 +1014,41 @@ export interface AiAlertsResponse {
   rejected: AiRejectedAlert[];
   /** The facts said the prices are generated. */
   synthetic: boolean;
+}
+
+// ───────────────────────────── Options: put skew ─────────────────────────────
+
+/** Bounds of `PutSkewParams`, shared by the client editor and the server route. */
+export const PUT_SKEW_TENOR_MIN = 7;
+export const PUT_SKEW_TENOR_MAX = 180;
+export const PUT_SKEW_DELTA_MIN = 5;
+export const PUT_SKEW_DELTA_MAX = 45;
+/** The server computes at most this many calendar days back from today. */
+export const PUT_SKEW_MAX_DAYS = 730;
+
+/**
+ * Implied volatilities of one trading day at the constant tenor, as decimals (0.2 = 20%).
+ * A field is null when the chain had too few traded contracts that day to give it.
+ */
+export interface PutSkewPoint {
+  /** The trading day, YYYY-MM-DD in America/New_York. The values are from its daily closes. */
+  date: string;
+  /** IV at the put wing delta (for example the 25-delta put). */
+  put: number | null;
+  /** IV at the call wing delta. */
+  call: number | null;
+  /** IV at the 50-delta (at the money). */
+  atm: number | null;
+}
+
+/** `GET /api/options/put-skew` */
+export interface PutSkewResponse {
+  symbol: string;
+  tenor: number;
+  delta: number;
+  /** The first and last day the server looked at (the range can be cut to PUT_SKEW_MAX_DAYS). */
+  from: string;
+  to: string;
+  /** Ascending by date; only days with a value. */
+  points: PutSkewPoint[];
 }

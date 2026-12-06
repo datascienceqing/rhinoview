@@ -25,10 +25,13 @@ import type {
   LiquidityZoneMode,
   MacdParams,
   MovingAverageParams,
+  PutSkewMeasure,
+  PutSkewParams,
   RsiParams,
   VolumeParams,
   VpvrParams,
 } from '@shared/types';
+import { PUT_SKEW_DELTA_MAX, PUT_SKEW_DELTA_MIN, PUT_SKEW_TENOR_MAX, PUT_SKEW_TENOR_MIN } from '@shared/types';
 
 /**
  * The single entry point the pane UI calls. Pure: same bars and params in, same
@@ -56,6 +59,7 @@ export const DEFAULT_PARAMS: {
   confluence: ConfluenceParams;
   fvg: FvgParams;
   cvwap: CvwapParams;
+  putskew: PutSkewParams;
 } = {
   sma: { period: 20, source: 'close' },
   ema: { period: 20, source: 'close' },
@@ -97,6 +101,8 @@ export const DEFAULT_PARAMS: {
   },
   // The defaults of the user's Pine script "Chart VWAP".
   cvwap: { bandMult: 0, average: 'on', ohlc: 'off', ohlcLabels: 'on' },
+  // The 30-day 25-delta risk reversal: the common market measure of put skew.
+  putskew: { tenor: 30, delta: 25, measure: 'rr' },
 };
 
 /** Numeric liquidity fields and their bounds (docs/LIQUIDITY_PLAN.md §5). */
@@ -167,6 +173,12 @@ export const CVWAP_BOUNDS = { bandMult: { min: 0, max: 10 } } as const;
 export const CVWAP_SWITCH: readonly CvwapParams['average'][] = ['off', 'on'];
 
 /** Bounds of the VPVR fields. VPVR params are not periods, so PERIOD_MIN/MAX do not apply. */
+export const PUT_SKEW_BOUNDS = {
+  tenor: { min: PUT_SKEW_TENOR_MIN, max: PUT_SKEW_TENOR_MAX },
+  delta: { min: PUT_SKEW_DELTA_MIN, max: PUT_SKEW_DELTA_MAX },
+} as const;
+export const PUT_SKEW_MEASURES: readonly PutSkewMeasure[] = ['rr', 'ratio', 'premium'];
+
 export const VPVR_BOUNDS: Record<keyof VpvrParams, { min: number; max: number }> = {
   rows: { min: 2, max: 400 },
   widthPct: { min: 5, max: 90 },
@@ -193,6 +205,7 @@ export const LINE_KEYS: Record<IndicatorKind, readonly string[]> = {
   confluence: [],
   fvg: [],
   cvwap: [],
+  putskew: ['value'],
 };
 
 /** Thrown for parameters outside the bounds above, or a MACD with `fast >= slow`. */

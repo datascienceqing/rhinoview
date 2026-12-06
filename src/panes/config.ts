@@ -8,15 +8,16 @@ import type {
   MacdParams,
   LiquidityParams,
   MovingAverageParams,
+  PutSkewParams,
   RsiParams,
   VpvrParams,
 } from '@shared/types';
-import { CONFLUENCE_BOUNDS, CVWAP_BOUNDS, DEFAULT_PARAMS, FVG_BOUNDS, LIQUIDITY_BOUNDS, PERIOD_MAX, PERIOD_MIN, VPVR_BOUNDS } from '../indicators/types';
+import { CONFLUENCE_BOUNDS, CVWAP_BOUNDS, DEFAULT_PARAMS, FVG_BOUNDS, LIQUIDITY_BOUNDS, PERIOD_MAX, PERIOD_MIN, PUT_SKEW_BOUNDS, PUT_SKEW_MEASURES, VPVR_BOUNDS } from '../indicators/types';
 import { checkIndicatorParams } from '../indicators/params';
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
 
-export const INDICATOR_KINDS: readonly IndicatorKind[] = ['sma', 'ema', 'rsi', 'macd', 'volume', 'vpvr', 'liquidity', 'confluence', 'fvg', 'cvwap'];
+export const INDICATOR_KINDS: readonly IndicatorKind[] = ['sma', 'ema', 'rsi', 'macd', 'volume', 'vpvr', 'liquidity', 'confluence', 'fvg', 'cvwap', 'putskew'];
 
 /** The kind's name in the current language. SMA, EMA, RSI, MACD and VRVP stay as they are. */
 export function kindLabel(kind: IndicatorKind): string {
@@ -136,6 +137,10 @@ export const PARAM_FIELDS: Record<IndicatorKind, readonly ParamField[]> = {
     fvg('boxLength', 'param.boxLength', undefined, { key: 'extend', value: 'fixed' }),
   ],
   cvwap: [{ key: 'bandMult', labelKey: 'param.bandMult', ...CVWAP_BOUNDS.bandMult, step: 0.5 }],
+  putskew: [
+    { key: 'tenor', labelKey: 'param.tenor', ...PUT_SKEW_BOUNDS.tenor },
+    { key: 'delta', labelKey: 'param.delta', ...PUT_SKEW_BOUNDS.delta },
+  ],
 };
 
 /** One select field: a string param with a fixed set of values. */
@@ -285,6 +290,15 @@ export const PARAM_CHOICES: Record<IndicatorKind, readonly ParamChoice[]> = {
     cvwapSwitch('ohlc', 'param.ohlc'),
     cvwapSwitch('ohlcLabels', 'param.ohlcLabels'),
   ],
+  putskew: [
+    {
+      key: 'measure',
+      labelKey: 'param.measure',
+      options: PUT_SKEW_MEASURES.map((m) => ({ value: m, labelKey: `param.measure.${m}` as const })),
+      required: true,
+      fallback: DEFAULT_PARAMS.putskew.measure,
+    },
+  ],
 };
 
 /** Whether `field` shows for the current select values (`choiceValues`). */
@@ -331,6 +345,8 @@ export function defaultParams(kind: IndicatorKind): IndicatorParams {
       return { ...DEFAULT_PARAMS.fvg };
     case 'cvwap':
       return { ...DEFAULT_PARAMS.cvwap };
+    case 'putskew':
+      return { ...DEFAULT_PARAMS.putskew };
   }
 }
 
@@ -414,6 +430,9 @@ export function isFvgParams(p: IndicatorParams): p is FvgParams {
 export function isCvwapParams(p: IndicatorParams): p is CvwapParams {
   return 'ohlcLabels' in p;
 }
+export function isPutSkewParams(p: IndicatorParams): p is PutSkewParams {
+  return 'tenor' in p && 'measure' in p;
+}
 /** Tested before the helpers above: confluence has no `lookback` or `period` key, on purpose. */
 export function isConfluenceParams(p: IndicatorParams): p is ConfluenceParams {
   return 'swingLookback' in p;
@@ -456,6 +475,10 @@ export function sanitizeParams(kind: IndicatorKind, raw: unknown): IndicatorPara
   if (kind === 'cvwap') {
     const out = { ...DEFAULT_PARAMS.cvwap, ...nums, ...choices } as CvwapParams;
     return checkIndicatorParams('cvwap', out) === null ? out : null;
+  }
+  if (kind === 'putskew') {
+    const out = { ...DEFAULT_PARAMS.putskew, ...nums, ...choices } as PutSkewParams;
+    return checkIndicatorParams('putskew', out) === null ? out : null;
   }
   if (kind === 'liquidity') {
     return {
@@ -503,6 +526,10 @@ export function indicatorTitle(config: Pick<IndicatorConfig, 'kind' | 'params'>)
   // D8: the mode stays in English in the title, like the kind names.
   if (isConfluenceParams(p)) {
     return t('indicator.title.confluence', { mode: p.mode === 'turn' ? 'Turn' : 'Breakdown', lookback: p.swingLookback });
+  }
+  if (isPutSkewParams(p)) {
+    const tag = p.measure === 'rr' ? 'RR' : p.measure === 'ratio' ? 'Put/ATM' : 'Put−ATM';
+    return t('indicator.title.putskew', { tenor: p.tenor, delta: p.delta, measure: tag });
   }
   if (isFvgParams(p)) return t('indicator.title.fvg', { maxZones: p.maxZones });
   if (isCvwapParams(p)) return p.bandMult > 0 ? t('indicator.title.cvwapBands', { mult: p.bandMult }) : name;
