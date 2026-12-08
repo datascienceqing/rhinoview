@@ -70,6 +70,19 @@ export function nyDateOf(ms: number): string {
   return nyDate.format(new Date(ms));
 }
 
+/** Daily bars stamped from 18:00 ET the evening before up to 17:59 ET belong to that trading day. */
+const DAY_STAMP_SLACK_MS = 6 * 3_600_000;
+
+/**
+ * The trading day of a massive.com daily bar, Unix ms. A final bar is stamped at midnight New
+ * York time, but the provisional bar of the current day can be stamped the evening before (seen:
+ * `2026-12-07T02:00Z`, 21:00 ET on Dec 6, for the bar of Dec 7). `nyDateOf` gives such a stock
+ * bar the day before, and then it matches no option bar.
+ */
+export function tradingDateOf(ms: number): string {
+  return nyDateOf(ms + DAY_STAMP_SLACK_MS);
+}
+
 function toUtcMs(date: string): number {
   return Date.parse(`${date}T00:00:00Z`);
 }
@@ -265,7 +278,7 @@ export class PutSkewService {
     const out = new Map<string, number>();
     for (const bar of Array.isArray(body['results']) ? (body['results'] as unknown[]) : []) {
       const { t, c } = rec(bar);
-      if (typeof t === 'number' && typeof c === 'number' && c > 0) out.set(nyDateOf(t), c);
+      if (typeof t === 'number' && typeof c === 'number' && c > 0) out.set(tradingDateOf(t), c);
     }
     return out;
   }
