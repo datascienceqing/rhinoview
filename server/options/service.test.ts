@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { MassiveClient } from '../massive/client';
 import type { FetchLike } from '../massive/client';
 import { bsPrice } from './blackScholes';
-import { PutSkewService, addDays, daysBetween, monthlyExpiries, nyDateOf, thirdFriday } from './service';
+import { PutSkewService, addDays, daysBetween, monthlyExpiries, nyDateOf, thirdFriday, tradingDateOf } from './service';
 
 const NOW = Date.parse('2026-06-15T20:00:00Z');
 const SPOT = 100;
@@ -21,8 +21,12 @@ function weekdays(from: string, to: string): string[] {
   return out;
 }
 
-/** A fake massive.com with one underlying, XYZ, at a constant price, and monthly options on it. */
-function fakeMassive(): { fetch: FetchLike; calls: string[] } {
+/**
+ * A fake massive.com with one underlying, XYZ, at a constant price, and monthly options on it.
+ * With `lateStamp`, the last XYZ bar is stamped at 21:00 ET the evening before, as massive.com
+ * stamps the provisional bar of the current day.
+ */
+function fakeMassive(lateStamp = false): { fetch: FetchLike; calls: string[] } {
   const calls: string[] = [];
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   const fetch: FetchLike = async (url, init) => {
@@ -34,7 +38,10 @@ function fakeMassive(): { fetch: FetchLike; calls: string[] } {
     if (aggs) {
       const [, ticker, from, to] = aggs as unknown as [string, string, string, string];
       if (ticker === 'XYZ') {
-        return json({ results: weekdays(from, to).map((d) => ({ t: Date.parse(`${d}T04:00:00Z`), c: SPOT })) });
+        const days = weekdays(from, to);
+        return json({
+          results: days.map((d, i) => ({ t: Date.parse(lateStamp && i === days.length - 1 ? `${d}T01:00:00Z` : `${d}T04:00:00Z`), c: SPOT })),
+        });
       }
       const m = /^O:XYZ(\d{4}-\d{2}-\d{2})([CP])(\d+)$/.exec(ticker as string);
       if (!m) return json({ results: [] });
@@ -85,6 +92,16 @@ describe('dates', () => {
   it('gives the New York date of an evening UTC time', () => {
     expect(nyDateOf(Date.parse('2026-06-16T02:00:00Z'))).toBe('2026-06-15');
   });
+
+  it('gives a daily bar stamped the evening before its trading day that trading day', () => {
+    // Winter (EST): midnight is 05:00Z; the provisional bar of Dec 7 came as 02:00Z (21:00 ET Dec 6).
+    expect(tradingDateOf(Date.parse('2026-12-07T05:00:00Z'))).toBe('2026-12-07');
+    expect(tradingDateOf(Date.parse('2026-12-07T02:00:00Z'))).toBe('2026-12-07');
+    // Summer (EDT): midnight is 04:00Z.
+    expect(tradingDateOf(Date.parse('2026-06-15T04:00:00Z'))).toBe('2026-06-15');
+    // A stamp at the close stays on its own day.
+    expect(tradingDateOf(Date.parse('2026-06-15T20:00:00Z'))).toBe('2026-06-15');
+  });
 });
 
 describe('PutSkewService', () => {
@@ -119,6 +136,14 @@ describe('PutSkewService', () => {
     const b = await service(second.fetch, file).get('XYZ', 30, 25, '2026-05-01', '2026-05-29');
     expect(second.calls.length).toBe(1);
     expect(b.points).toEqual(a.points);
+  });
+
+  it('gives today a point when the stock bar of today is stamped the evening before', async () => {
+    const { fetch } = fakeMassive(true);
+    const res = await service(fetch).get('XYZ', 30, 25, '2026-06-01');
+    expect(res.points.at(-1)?.date).toBe('2026-06-15');
+    expect(res.points.map((p) => p.date)).not.toContain('2026-06-14');
+    expect(res.points.length).toBe(weekdays('2026-06-01', '2026-06-15').length);
   });
 
   it('cuts the range to the maximum number of days', async () => {
