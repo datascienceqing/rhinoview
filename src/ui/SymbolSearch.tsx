@@ -4,6 +4,7 @@ import type { SearchResult } from '@shared/types';
 import { useAsync, useDataSource } from '../data';
 import { useI18n } from '../i18n';
 import { describeError } from './errorCopy';
+import { readSearchHistory, recordSearch, writeSearchHistory } from './searchHistory';
 import { useDebouncedValue } from './useDebouncedValue';
 
 export const SEARCH_DEBOUNCE_MS = 250;
@@ -18,6 +19,11 @@ export interface SymbolSearchProps {
    * a text field or a dialog) opens this box with that character. Give it to one instance.
    */
   typeToSearch?: boolean;
+  /**
+   * Recent searches: when the box is open and empty, list the last picks. A pick is stored
+   * in localStorage. Give it to one instance, so the history does not mix with other boxes.
+   */
+  recentSearches?: boolean;
 }
 
 /** A letter or digit with no command modifier. Shift is allowed: it only changes the case. */
@@ -36,6 +42,7 @@ export function SymbolSearch({
   debounceMs = SEARCH_DEBOUNCE_MS,
   label: labelProp,
   typeToSearch = false,
+  recentSearches = false,
 }: SymbolSearchProps) {
   const { t } = useI18n();
   const label = labelProp ?? t('search.label');
@@ -48,6 +55,7 @@ export function SymbolSearch({
   const inputRef = useRef<HTMLInputElement>(null);
   // Enter pressed before the results arrived: pick a result as soon as they do.
   const [enterPending, setEnterPending] = useState(false);
+  const [history, setHistory] = useState<SearchResult[]>(() => (recentSearches ? readSearchHistory() : []));
 
   const trimmed = query.trim();
   const debounced = useDebouncedValue(trimmed, debounceMs);
@@ -55,10 +63,17 @@ export function SymbolSearch({
     ds.searchSymbols(debounced, { signal }),
   );
 
+  // An empty box with history shows the recent picks in the same list as the results.
+  const showingHistory = recentSearches && trimmed === '';
+
   // Results shown must belong to what the user has typed; while the debounce is
   // pending (or a request is in flight) we show "Searching…" rather than stale rows.
   const pending = trimmed !== debounced || search.status === 'loading';
-  const results = !pending && search.status === 'success' ? search.data.results : [];
+  const results = showingHistory
+    ? history
+    : !pending && search.status === 'success'
+      ? search.data.results
+      : [];
 
   useEffect(() => {
     setActive(-1);
@@ -88,6 +103,11 @@ export function SymbolSearch({
 
   function select(result: SearchResult) {
     onSelect(result);
+    if (recentSearches) {
+      const next = recordSearch(history, result);
+      setHistory(next);
+      writeSearchHistory(next);
+    }
     setQuery('');
     setOpen(false);
     setActive(-1);
@@ -124,14 +144,19 @@ export function SymbolSearch({
         setActive((i) => (i <= 0 ? results.length - 1 : i - 1));
         break;
       case 'Enter': {
-        if (!open || trimmed === '') break;
+        if (!open || (trimmed === '' && !showingHistory)) break;
         e.preventDefault();
         // Typed fast, Enter can come before the debounce ends: pick when the results arrive.
         if (pending) {
           setEnterPending(true);
           break;
         }
-        const choice = active >= 0 ? results[active] : bestMatch();
+        // An empty box has no search to match, so Enter picks only a highlighted entry.
+        const choice = showingHistory
+          ? results[active]
+          : active >= 0
+            ? results[active]
+            : bestMatch();
         if (choice) select(choice);
         break;
       }
@@ -146,7 +171,7 @@ export function SymbolSearch({
     }
   }
 
-  const showPanel = open && trimmed !== '';
+  const showPanel = open && (trimmed !== '' || (showingHistory && history.length > 0));
   const activeId = active >= 0 && results[active] ? `${listId}-opt-${active}` : undefined;
 
   return (
@@ -180,38 +205,44 @@ export function SymbolSearch({
       />
       {showPanel && (
         <div className="search-panel" id={listId}>
-          {pending ? (
+          {pending && !showingHistory ? (
             <div className="search-note" role="status">
               {t('search.searching')}
             </div>
-          ) : search.status === 'error' ? (
+          ) : !showingHistory && search.status === 'error' ? (
             <SearchError error={search.error} onRetry={search.reload} />
-          ) : results.length === 0 ? (
+          ) : !showingHistory && results.length === 0 ? (
             <div className="search-note" role="status">
               {t('search.noMatch', { query: debounced })}
             </div>
           ) : (
-            <ul role="listbox" aria-label={t('search.results', { label })}>
-              {results.map((r, i) => (
-                <li
-                  key={r.symbol}
-                  id={`${listId}-opt-${i}`}
-                  role="option"
-                  aria-selected={i === active}
-                  className={i === active ? 'search-option active' : 'search-option'}
-                  // mousedown (not click) so the input doesn't blur and close the list first.
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    select(r);
-                  }}
-                  onMouseEnter={() => setActive(i)}
-                >
-                  <span className="opt-symbol">{r.symbol}</span>
-                  <span className="opt-name">{r.name}</span>
-                  <span className="opt-exchange">{r.exchange ?? '—'}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              {showingHistory && <div className="search-heading">{t('search.recent')}</div>}
+              <ul
+                role="listbox"
+                aria-label={showingHistory ? t('search.recent') : t('search.results', { label })}
+              >
+                {results.map((r, i) => (
+                  <li
+                    key={r.symbol}
+                    id={`${listId}-opt-${i}`}
+                    role="option"
+                    aria-selected={i === active}
+                    className={i === active ? 'search-option active' : 'search-option'}
+                    // mousedown (not click) so the input doesn't blur and close the list first.
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      select(r);
+                    }}
+                    onMouseEnter={() => setActive(i)}
+                  >
+                    <span className="opt-symbol">{r.symbol}</span>
+                    <span className="opt-name">{r.name}</span>
+                    <span className="opt-exchange">{r.exchange ?? '—'}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </div>
       )}

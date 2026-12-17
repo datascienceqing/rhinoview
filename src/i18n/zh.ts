@@ -69,6 +69,7 @@ export const zh: typeof en = {
   'search.results': (p) => `${p.label}结果`,
   'search.placeholder': '搜索代码或公司',
   'search.searching': '正在搜索…',
+  'search.recent': '最近搜索',
   'search.noMatch': (p) => `没有与“${p.query}”匹配的代码。请检查拼写，或尝试输入代码或公司名称的一部分。`,
 
   // ── sidebar ──
