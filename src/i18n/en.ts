@@ -74,6 +74,7 @@ export const en = {
   'search.results': (p: { label: string }) => `${p.label} results`,
   'search.placeholder': 'Search symbol or company',
   'search.searching': 'Searching…',
+  'search.recent': 'Recent searches',
   'search.noMatch': (p: { query: string }) => `No symbols match “${p.query}”. Check the spelling, or try a ticker or part of the company name.`,
 
   // ── sidebar ──

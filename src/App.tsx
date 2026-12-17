@@ -130,7 +130,7 @@ function Shell() {
         <div className="toolbar-group toolbar-main">
           <Logo />
           <LayoutSwitcher />
-          <SymbolSearch onSelect={select} typeToSearch />
+          <SymbolSearch onSelect={select} typeToSearch recentSearches />
           <SnapshotReadout symbol={chart.symbol} name={names[chart.symbol] ?? null} />
         </div>
         <div className="toolbar-group toolbar-controls">

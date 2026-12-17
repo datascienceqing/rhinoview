@@ -209,6 +209,12 @@ button:focus-visible {
   overflow-y: auto;
 }
 
+.search-heading {
+  padding: 8px 12px 0;
+  font-size: 0.85em;
+  color: var(--text-dim);
+}
+
 .search-option {
   display: grid;
   grid-template-columns: 90px 1fr auto;

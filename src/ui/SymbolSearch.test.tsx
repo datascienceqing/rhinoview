@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { SearchResult } from '@shared/types';
 import { DataError } from '../data';
@@ -230,5 +230,66 @@ describe('SymbolSearch type-to-search', () => {
     screen.getByRole('button', { name: 'Elsewhere' }).focus();
     await user.keyboard('a');
     expect(input).toHaveValue('');
+  });
+});
+
+describe('SymbolSearch recent searches', () => {
+  const KEY = 'rhinoview:search-history';
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it('lists the stored picks when the empty box is focused', async () => {
+    localStorage.setItem(KEY, JSON.stringify([aapl, mx]));
+    renderWithDataSource(<SymbolSearch onSelect={() => {}} recentSearches />, fakeDataSource({ searchSymbols: respond([]) }));
+    await userEvent.setup().click(screen.getByRole('combobox'));
+    const list = screen.getByRole('listbox', { name: 'Recent searches' });
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      expect.stringContaining('AAPL'),
+      expect.stringContaining('AAPL.MX'),
+    ]);
+  });
+
+  it('shows no list without the recentSearches prop', async () => {
+    localStorage.setItem(KEY, JSON.stringify([aapl]));
+    renderWithDataSource(<SymbolSearch onSelect={() => {}} />, fakeDataSource({ searchSymbols: respond([]) }));
+    await userEvent.setup().click(screen.getByRole('combobox'));
+    expect(screen.queryByRole('listbox', { name: 'Recent searches' })).not.toBeInTheDocument();
+  });
+
+  it('picks a recent entry with the mouse and moves it to the front', async () => {
+    localStorage.setItem(KEY, JSON.stringify([aapl, mx]));
+    const onSelect = vi.fn();
+    renderWithDataSource(<SymbolSearch onSelect={onSelect} recentSearches />, fakeDataSource({ searchSymbols: respond([]) }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox'));
+    await user.click(screen.getByRole('option', { name: /AAPL\.MX/ }));
+    expect(onSelect).toHaveBeenCalledWith(mx);
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '[]').map((r: SearchResult) => r.symbol)).toEqual(['AAPL.MX', 'AAPL']);
+  });
+
+  it('records a pick made from a typed search too', async () => {
+    const onSelect = vi.fn();
+    renderWithDataSource(
+      <SymbolSearch onSelect={onSelect} debounceMs={10} recentSearches />,
+      fakeDataSource({ searchSymbols: respond([aapl]) }),
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('combobox'), 'aapl');
+    await screen.findByRole('option', { name: /AAPL/ });
+    await user.keyboard('{Enter}');
+    expect(onSelect).toHaveBeenCalledWith(aapl);
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '[]')).toEqual([aapl]);
+  });
+
+  it('does not pick anything on Enter in the empty box until an entry is highlighted', async () => {
+    localStorage.setItem(KEY, JSON.stringify([aapl]));
+    const onSelect = vi.fn();
+    renderWithDataSource(<SymbolSearch onSelect={onSelect} recentSearches />, fakeDataSource({ searchSymbols: respond([]) }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox'));
+    await user.keyboard('{Enter}');
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onSelect).toHaveBeenCalledWith(aapl);
   });
 });
