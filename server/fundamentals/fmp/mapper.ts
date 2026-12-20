@@ -14,6 +14,8 @@
 import type {
   AnalystConsensus,
   CompanyProfile,
+  DividendEvent,
+  DividendsResponse,
   EarningsEvent,
   EarningsResponse,
   FinancialScores,
@@ -29,6 +31,7 @@ import { dateTimeToNySeconds } from '../../market/fmp/time';
 import { LINE_ITEMS, MAX_STATEMENT_ROWS, lineItemsFor } from '../lineItems';
 import { safeHttpUrl } from '../news';
 import type {
+  FmpDividendRow,
   FmpEarningsRow,
   FmpGrades,
   FmpKeyMetricsTtm,
@@ -208,6 +211,19 @@ export function mapEarnings(symbol: string, rows: readonly FmpEarningsRow[]): Ea
       revenueEstimate: r.revenueEstimated,
     }))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  return { symbol, events };
+}
+
+export function mapDividends(symbol: string, rows: readonly FmpDividendRow[]): DividendsResponse {
+  const events: DividendEvent[] = rows
+    .map((r) => ({
+      exDate: r.date,
+      amount: r.dividend,
+      adjustedAmount: r.adjDividend,
+      paymentDate: r.paymentDate,
+      frequency: r.frequency,
+    }))
+    .sort((a, b) => (a.exDate < b.exDate ? 1 : a.exDate > b.exDate ? -1 : 0));
   return { symbol, events };
 }
 

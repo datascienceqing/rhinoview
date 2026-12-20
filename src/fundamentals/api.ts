@@ -6,6 +6,7 @@
  * the same key and get the same promise. Failures are evicted so a retry refetches.
  */
 import type {
+  DividendsResponse,
   EarningsResponse,
   FundamentalsOverview,
   NewsResponse,
@@ -62,6 +63,13 @@ export function fetchStatements(
 export function fetchEarnings(symbol: string, limit: number = DEFAULT_EARNINGS_LIMIT): Promise<EarningsResponse> {
   return cached(`earnings:${symbol}:${limit}`, () =>
     apiRequest<EarningsResponse>('/fundamentals/earnings', { params: { symbol, limit: String(limit) } }),
+  );
+}
+
+/** Every dividend, newest first. Only the chart's "D" flags use it. */
+export function fetchDividends(symbol: string): Promise<DividendsResponse> {
+  return cached(`dividends:${symbol}`, () =>
+    apiRequest<DividendsResponse>('/fundamentals/dividends', { params: { symbol } }),
   );
 }
 

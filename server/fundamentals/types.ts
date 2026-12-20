@@ -9,6 +9,7 @@
  * different seams, so a provider can serve one and not the other.
  */
 import type {
+  DividendsResponse,
   EarningsResponse,
   FundamentalsOverview,
   NewsResponse,
@@ -32,6 +33,9 @@ export interface FundamentalsProvider {
 
   /** News of the last NEWS_WINDOW_MONTHS months (invariant 11). @throws UnknownSymbolError */
   getNews(symbol: string): Promise<NewsResponse>;
+
+  /** Every cash dividend, newest first (invariant 12). @throws UnknownSymbolError */
+  getDividends(symbol: string): Promise<DividendsResponse>;
 }
 
 // ───────────────────────────────────────────────────────────────────────────────
@@ -111,4 +115,9 @@ export interface FundamentalsProvider {
 //     York wall-clock time (measured), so it goes through the New York conversion, never
 //     through `Date.parse`. A link that is not http or https is `null`: the UI puts the
 //     link in an `href`. Cache news for 15 minutes; articles arrive all day.
+//
+// 12. DIVIDENDS ARE DATED BY THE EX-DATE, newest first. A known symbol that pays no
+//     dividend answers an EMPTY list, not UnknownSymbolError. FMP sends "" for a date it
+//     does not know (measured: JPM before 1990, declaration dates of MSFT and TSM); that
+//     is `null`, never a guess. Cache for 6 hours.
 // ───────────────────────────────────────────────────────────────────────────────

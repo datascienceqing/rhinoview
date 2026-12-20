@@ -9,6 +9,7 @@ import { DEFAULT_EARNINGS_LIMIT, MAX_EARNINGS_LIMIT } from '@shared/types';
 import type {
   ApiResult,
   Capabilities,
+  DividendsResponse,
   EarningsResponse,
   FundamentalsOverview,
   NewsResponse,
@@ -49,6 +50,7 @@ function fake(overrides: Partial<FundamentalsProvider> = {}) {
     getStatements: vi.fn(() => Promise.reject(new Error('unexpected'))),
     getEarnings: vi.fn(() => Promise.reject(new Error('unexpected'))),
     getNews: vi.fn(() => Promise.reject(new Error('unexpected'))),
+    getDividends: vi.fn(() => Promise.reject(new Error('unexpected'))),
     ...overrides,
   } satisfies FundamentalsProvider;
   return provider;
@@ -92,6 +94,26 @@ describe('success', () => {
     expect(body.data.articles.length).toBeGreaterThan(0);
     const times = body.data.articles.map((a) => a.publishedAt);
     expect(times).toEqual([...times].sort((a, b) => b - a));
+  });
+
+  it('serves dividends newest first, and an empty list for a symbol that pays none', async () => {
+    serve(createFixtureFundamentals());
+    const aapl = await get<DividendsResponse>('/api/fundamentals/dividends?symbol=AAPL');
+    expect(aapl.status).toBe(200);
+    if (!aapl.body.ok) throw new Error('expected ok');
+    const dates = aapl.body.data.events.map((e) => e.exDate);
+    expect(dates.length).toBeGreaterThan(0);
+    expect(dates).toEqual([...dates].sort().reverse());
+    const rivn = await get<DividendsResponse>('/api/fundamentals/dividends?symbol=RIVN');
+    expect(rivn.status).toBe(200);
+    expect(rivn.body.ok && rivn.body.data.events).toEqual([]);
+  });
+
+  it('answers UNKNOWN_SYMBOL for dividends of an unknown symbol', async () => {
+    serve(createFixtureFundamentals());
+    const { status, body } = await get<DividendsResponse>('/api/fundamentals/dividends?symbol=NOPE');
+    expect(status).toBe(404);
+    expect(!body.ok && body.error.code).toBe('UNKNOWN_SYMBOL');
   });
 
   it('passes the symbol to the provider trimmed, as the caller spelled it', async () => {

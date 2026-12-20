@@ -8,6 +8,7 @@
  * `mocks/fundamentals.ts` only depends on the functions exported here.
  */
 import type {
+  DividendsResponse,
   EarningsResponse,
   FundamentalsOverview,
   NewsResponse,
@@ -22,6 +23,7 @@ interface Generated {
   statements: Record<string, Record<string, StatementsResponse>>;
   earnings: Record<string, EarningsResponse>;
   news: Record<string, NewsResponse>;
+  dividends: Record<string, DividendsResponse>;
 }
 const data = generated as unknown as Generated;
 
@@ -45,4 +47,8 @@ export function earningsFor(symbol: string): EarningsResponse {
 
 export function newsFor(symbol: string): NewsResponse {
   return structuredClone(data.news[symbol] as NewsResponse);
+}
+
+export function dividendsFor(symbol: string): DividendsResponse {
+  return structuredClone(data.dividends[symbol] as DividendsResponse);
 }

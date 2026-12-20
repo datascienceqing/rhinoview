@@ -1,0 +1,184 @@
+{
+  "status": 200,
+  "path": "/dividends?symbol=AAPL",
+  "fetchedAt": "2026-12-19T00:00:00.000Z",
+  "synthetic": true,
+  "body": [
+    {
+      "symbol": "AAPL",
+      "date": "2026-11-09",
+      "recordDate": "2026-11-09",
+      "paymentDate": "2026-11-23",
+      "declarationDate": "2026-10-28",
+      "adjDividend": 0.31,
+      "dividend": 0.31,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2026-08-10",
+      "recordDate": "2026-08-10",
+      "paymentDate": "2026-08-24",
+      "declarationDate": "2026-07-29",
+      "adjDividend": 0.31,
+      "dividend": 0.31,
+      "yield": 0.45,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2026-05-11",
+      "recordDate": "2026-05-11",
+      "paymentDate": "2026-05-25",
+      "declarationDate": "2026-04-29",
+      "adjDividend": 0.31,
+      "dividend": 0.31,
+      "yield": 0.5,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2026-02-09",
+      "recordDate": "2026-02-09",
+      "paymentDate": "2026-02-23",
+      "declarationDate": "2026-01-28",
+      "adjDividend": 0.31,
+      "dividend": 0.31,
+      "yield": 0.55,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2025-11-10",
+      "recordDate": "2025-11-10",
+      "paymentDate": "2025-11-24",
+      "declarationDate": "2025-10-29",
+      "adjDividend": 0.2952,
+      "dividend": 0.2952,
+      "yield": 0.6,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2025-08-11",
+      "recordDate": "2025-08-11",
+      "paymentDate": "2025-08-25",
+      "declarationDate": "2025-07-30",
+      "adjDividend": 0.2952,
+      "dividend": 0.2952,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2025-05-09",
+      "recordDate": "2025-05-09",
+      "paymentDate": "2025-05-23",
+      "declarationDate": "2025-04-27",
+      "adjDividend": 0.2952,
+      "dividend": 0.2952,
+      "yield": 0.45,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2025-02-10",
+      "recordDate": "2025-02-10",
+      "paymentDate": "2025-02-24",
+      "declarationDate": "2025-01-29",
+      "adjDividend": 0.2952,
+      "dividend": 0.2952,
+      "yield": 0.5,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2024-11-11",
+      "recordDate": "2024-11-11",
+      "paymentDate": "2024-11-25",
+      "declarationDate": "2024-10-30",
+      "adjDividend": 0.2812,
+      "dividend": 0.2812,
+      "yield": 0.55,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2024-08-09",
+      "recordDate": "2024-08-09",
+      "paymentDate": "2024-08-23",
+      "declarationDate": "2024-07-28",
+      "adjDividend": 0.2812,
+      "dividend": 0.2812,
+      "yield": 0.6,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2024-05-09",
+      "recordDate": "2024-05-09",
+      "paymentDate": "2024-05-23",
+      "declarationDate": "2024-04-27",
+      "adjDividend": 0.2812,
+      "dividend": 0.2812,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2024-02-09",
+      "recordDate": "2024-02-09",
+      "paymentDate": "2024-02-23",
+      "declarationDate": "2024-01-28",
+      "adjDividend": 0.2812,
+      "dividend": 0.2812,
+      "yield": 0.45,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2023-11-09",
+      "recordDate": "2023-11-09",
+      "paymentDate": "2023-11-23",
+      "declarationDate": "2023-10-28",
+      "adjDividend": 0.2678,
+      "dividend": 0.2678,
+      "yield": 0.5,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2023-08-09",
+      "recordDate": "2023-08-09",
+      "paymentDate": "2023-08-23",
+      "declarationDate": "2023-07-28",
+      "adjDividend": 0.2678,
+      "dividend": 0.2678,
+      "yield": 0.55,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2023-05-09",
+      "recordDate": "2023-05-09",
+      "paymentDate": "2023-05-23",
+      "declarationDate": "2023-04-27",
+      "adjDividend": 0.2678,
+      "dividend": 0.2678,
+      "yield": 0.6,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "AAPL",
+      "date": "2023-02-09",
+      "recordDate": "2023-02-09",
+      "paymentDate": "2023-02-23",
+      "declarationDate": "2023-01-28",
+      "adjDividend": 0.2678,
+      "dividend": 0.2678,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    }
+  ]
+}

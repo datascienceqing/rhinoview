@@ -2,7 +2,7 @@ import { act, render, renderHook, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EarningsResponse, FundamentalsOverview, NewsArticle, NewsResponse } from '@shared/types';
+import type { DividendsResponse, EarningsResponse, FundamentalsOverview, NewsArticle, NewsResponse } from '@shared/types';
 import { fail, ok } from '../../mocks/envelope';
 import { newsFor, overviewFor } from '../../mocks/fundamentalsData';
 import { server } from '../../mocks/server';
@@ -12,6 +12,8 @@ import { resetFundamentalsCache } from './api';
 import { EarningsTab } from './EarningsTab';
 import { FundamentalsDrawer } from './FundamentalsDrawer';
 import { useEarningsMarkers } from './useEarningsMarkers';
+import { useChartEventMarkers } from './useChartEventMarkers';
+import { useDividendMarkers } from './useDividendMarkers';
 
 beforeEach(() => {
   resetFundamentalsCache();
@@ -356,6 +358,61 @@ describe('useEarningsMarkers', () => {
     const { result } = renderHook(() => useEarningsMarkers('AAPL'));
     await act(() => new Promise<void>((r) => setTimeout(r, 50)));
     expect(result.current).toHaveLength(0);
+  });
+});
+
+describe('useDividendMarkers and useChartEventMarkers', () => {
+  const dividends: DividendsResponse = {
+    symbol: 'AAPL',
+    events: [
+      { exDate: '2026-08-10', amount: 0.27, adjustedAmount: 0.27, paymentDate: '2026-08-13', frequency: 'Quarterly' },
+      { exDate: '2026-02-09', amount: 0.26, adjustedAmount: 0.26, paymentDate: null, frequency: 'Quarterly' },
+    ],
+  };
+  const earnings: EarningsResponse = {
+    symbol: 'AAPL',
+    events: [{ date: '2026-07-30', epsActual: 2.02, epsEstimate: 1.89, revenueActual: 5, revenueEstimate: 4 }],
+  };
+
+  it('returns one D marker per ex-date at New York midnight, in the --warn colour, ascending', async () => {
+    server.use(http.get('*/api/fundamentals/dividends', () => ok(dividends)));
+    const { result } = renderHook(() => useDividendMarkers('AAPL'));
+    await waitFor(() => expect(result.current).toHaveLength(2));
+    expect(result.current.map((m) => m.id)).toEqual(['dividend-AAPL-2026-02-09', 'dividend-AAPL-2026-08-10']);
+    expect(result.current.every((m) => m.text === 'D' && m.color === '#f5a623')).toBe(true);
+    // 2026-08-10 is in daylight time (UTC-4).
+    expect(result.current[1]?.time).toBe(Date.UTC(2026, 7, 10, 4) / 1000);
+  });
+
+  it('makes no request when fundamentals are not served', async () => {
+    let calls = 0;
+    server.use(
+      http.get('*/api/capabilities', () => ok({ timeframes: ['1D'], delayed: true, provider: 'x', fundamentals: false })),
+      http.get('*/api/fundamentals/dividends', () => {
+        calls += 1;
+        return ok(dividends);
+      }),
+    );
+    const { result } = renderHook(() => useDividendMarkers('AAPL'));
+    await act(() => new Promise<void>((r) => setTimeout(r, 50)));
+    expect(result.current).toHaveLength(0);
+    expect(calls).toBe(0);
+  });
+
+  it('merges earnings and dividend flags in time order, and keeps the earnings flags when dividends fail', async () => {
+    server.use(
+      http.get('*/api/fundamentals/earnings', () => ok(earnings)),
+      http.get('*/api/fundamentals/dividends', () => ok(dividends)),
+    );
+    const merged = renderHook(() => useChartEventMarkers('AAPL'));
+    await waitFor(() => expect(merged.result.current).toHaveLength(3));
+    expect(merged.result.current.map((m) => m.text)).toEqual(['D', 'E', 'D']);
+
+    resetFundamentalsCache();
+    server.use(http.get('*/api/fundamentals/dividends', () => fail({ code: 'UPSTREAM_ERROR', message: 'x' })));
+    const partial = renderHook(() => useChartEventMarkers('MSFT'));
+    await waitFor(() => expect(partial.result.current).toHaveLength(1));
+    expect(partial.result.current[0]?.text).toBe('E');
   });
 });
 

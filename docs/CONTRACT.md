@@ -415,6 +415,7 @@ record measured FMP behaviour that is not what you would guess.
 | `GET /api/fundamentals/statements` | `symbol`, `statement` (`income`\|`balance`\|`cashflow`), `period` (`annual`\|`quarter`) | `StatementsResponse` |
 | `GET /api/fundamentals/earnings` | `symbol`, optional `limit` (integer 1–`MAX_EARNINGS_LIMIT` (400), default `DEFAULT_EARNINGS_LIMIT` (40)) | `EarningsResponse` |
 | `GET /api/fundamentals/news` | `symbol` | `NewsResponse` |
+| `GET /api/fundamentals/dividends` | `symbol` | `DividendsResponse` |
 
 - Unknown symbol → `UNKNOWN_SYMBOL` (404). Plan tier lacks the data → `UNAUTHORIZED`.
 - The overview is partial-success: unavailable sections are listed in `unavailable`.
@@ -428,6 +429,11 @@ record measured FMP behaviour that is not what you would guess.
   cache keeps the provider's full list per symbol and the route cuts it, so a larger `limit`
   costs no extra upstream call. A `limit` that is not an integer in range → `BAD_REQUEST`.
   The client loads 40 first and offers "Show more", which asks for 40 more.
+- Dividends (added 2026-12-19, user request): every cash dividend from FMP `/dividends`,
+  newest first by ex-date. FMP sends an empty string for a date it does not know (measured on
+  JPM before 1990); the response has `null` there. A known symbol that pays no dividend
+  answers an empty list, not `UNKNOWN_SYMBOL`. Cache: 6 h. The chart draws a "D" flag on the
+  bar of each past ex-date.
 - Real recorded responses for five symbols are in `server/fundamentals/__fixtures__/fmp/`.
 - News (added 2026-10-12, user request): the articles of the last `NEWS_WINDOW_MONTHS` (2)
   calendar months, New York dates, newest first, at most `MAX_NEWS_ARTICLES` (2000). The

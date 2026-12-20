@@ -147,6 +147,22 @@ export const earningsRow = z.object({
 export const earningsResponse = z.array(earningsRow);
 export type FmpEarningsRow = z.infer<typeof earningsRow>;
 
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * `/dividends`. `date` is the ex-dividend date. FMP sends "" for a date it does not know
+ * (measured: JPM before 1990 has no record or payment date), so those are nullable.
+ */
+export const dividendRow = z.object({
+  date: z.string().regex(isoDate),
+  dividend: nullableNumber,
+  adjDividend: nullableNumber,
+  paymentDate: nullableText.transform((v) => (v !== null && isoDate.test(v) ? v : null)),
+  frequency: nullableText,
+});
+export const dividendsResponse = z.array(dividendRow);
+export type FmpDividendRow = z.infer<typeof dividendRow>;
+
 /**
  * `/news/stock`. Rows are third-party text, so the row shape is lenient: a row without a
  * title or with a bad date is dropped by the mapper, and one bad row does not fail the

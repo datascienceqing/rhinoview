@@ -334,3 +334,33 @@ describe('invariant 11 — synthetic news', () => {
     await expect(provider.getNews('ZZZZ')).rejects.toBeInstanceOf(UnknownSymbolError);
   });
 });
+
+describe('invariant 12 — synthetic dividends', () => {
+  const stocks = UNIVERSE.filter((m) => m.type === 'CS');
+
+  it('follows the cash flow: dividends paid over shares, ex-dates on weekdays, newest first', async () => {
+    let payers = 0;
+    for (const m of stocks) {
+      const { events } = await provider.getDividends(m.symbol);
+      const dates = events.map((e) => e.exDate);
+      expect(dates).toEqual([...dates].sort().reverse());
+      for (const e of events) {
+        expect(e.amount).toBeGreaterThan(0);
+        const day = new Date(`${e.exDate}T00:00:00Z`).getUTCDay();
+        expect(day === 0 || day === 6, `${m.symbol} ${e.exDate}`).toBe(false);
+      }
+      if (events.length > 0) payers++;
+    }
+    // About 30% of the companies have no payout; the rest pay.
+    expect(payers).toBeGreaterThan(0);
+    expect(payers).toBeLessThan(stocks.length);
+  });
+
+  it('is deterministic, and an ETF has none', async () => {
+    const other = new SyntheticFundamentalsProvider();
+    expect(await other.getDividends('MSFT')).toEqual(await provider.getDividends('MSFT'));
+    const etf = UNIVERSE.find((m) => m.type !== 'CS');
+    if (etf) expect((await provider.getDividends(etf.symbol)).events).toEqual([]);
+    await expect(provider.getDividends('ZZZZ')).rejects.toBeInstanceOf(UnknownSymbolError);
+  });
+});
