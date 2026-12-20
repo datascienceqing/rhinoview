@@ -1,0 +1,195 @@
+{
+  "status": 200,
+  "path": "/dividends?symbol=MSFT",
+  "fetchedAt": "2026-12-19T00:00:00.000Z",
+  "synthetic": true,
+  "body": [
+    {
+      "symbol": "MSFT",
+      "date": "2026-08-19",
+      "recordDate": "2026-08-19",
+      "paymentDate": "2026-09-02",
+      "declarationDate": "2026-08-07",
+      "adjDividend": 0.88,
+      "dividend": 0.88,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2026-05-19",
+      "recordDate": "2026-05-19",
+      "paymentDate": "2026-06-02",
+      "declarationDate": "2026-05-07",
+      "adjDividend": 0.88,
+      "dividend": 0.88,
+      "yield": 0.45,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2026-02-19",
+      "recordDate": "2026-02-19",
+      "paymentDate": "2026-03-05",
+      "declarationDate": "2026-02-07",
+      "adjDividend": 0.88,
+      "dividend": 0.88,
+      "yield": 0.5,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2025-11-19",
+      "recordDate": "2025-11-19",
+      "paymentDate": "2025-12-03",
+      "declarationDate": "2025-11-07",
+      "adjDividend": 0.88,
+      "dividend": 0.88,
+      "yield": 0.55,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2025-08-19",
+      "recordDate": "2025-08-19",
+      "paymentDate": "2025-09-02",
+      "declarationDate": "2025-08-07",
+      "adjDividend": 0.8,
+      "dividend": 0.8,
+      "yield": 0.6,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2025-05-19",
+      "recordDate": "2025-05-19",
+      "paymentDate": "2025-06-02",
+      "declarationDate": "2025-05-07",
+      "adjDividend": 0.8,
+      "dividend": 0.8,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2025-02-19",
+      "recordDate": "2025-02-19",
+      "paymentDate": "2025-03-05",
+      "declarationDate": "2025-02-07",
+      "adjDividend": 0.8,
+      "dividend": 0.8,
+      "yield": 0.45,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2024-11-19",
+      "recordDate": "2024-11-19",
+      "paymentDate": "2024-12-03",
+      "declarationDate": "2024-11-07",
+      "adjDividend": 0.8,
+      "dividend": 0.8,
+      "yield": 0.5,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2024-08-19",
+      "recordDate": "2024-08-19",
+      "paymentDate": "2024-09-02",
+      "declarationDate": "2024-08-07",
+      "adjDividend": 0.7273,
+      "dividend": 0.7273,
+      "yield": 0.55,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2024-11-20",
+      "recordDate": "2024-11-20",
+      "paymentDate": "2024-12-12",
+      "declarationDate": "",
+      "adjDividend": 3.1,
+      "dividend": 3.1,
+      "yield": 2.1,
+      "frequency": "Special"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2024-05-20",
+      "recordDate": "2024-05-20",
+      "paymentDate": "2024-06-03",
+      "declarationDate": "2024-05-08",
+      "adjDividend": 0.7273,
+      "dividend": 0.7273,
+      "yield": 0.6,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2024-02-19",
+      "recordDate": "2024-02-19",
+      "paymentDate": "2024-03-04",
+      "declarationDate": "2024-02-07",
+      "adjDividend": 0.7273,
+      "dividend": 0.7273,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2023-11-20",
+      "recordDate": "2023-11-20",
+      "paymentDate": "2023-12-04",
+      "declarationDate": "2023-11-08",
+      "adjDividend": 0.7273,
+      "dividend": 0.7273,
+      "yield": 0.45,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2023-08-21",
+      "recordDate": "2023-08-21",
+      "paymentDate": "2023-09-04",
+      "declarationDate": "2023-08-09",
+      "adjDividend": 0.6612,
+      "dividend": 0.6612,
+      "yield": 0.5,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2023-05-19",
+      "recordDate": "2023-05-19",
+      "paymentDate": "2023-06-02",
+      "declarationDate": "2023-05-07",
+      "adjDividend": 0.6612,
+      "dividend": 0.6612,
+      "yield": 0.55,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2023-02-20",
+      "recordDate": "2023-02-20",
+      "paymentDate": "2023-03-06",
+      "declarationDate": "2023-02-08",
+      "adjDividend": 0.6612,
+      "dividend": 0.6612,
+      "yield": 0.6,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "MSFT",
+      "date": "2022-11-21",
+      "recordDate": "2022-11-21",
+      "paymentDate": "2022-12-05",
+      "declarationDate": "2022-11-09",
+      "adjDividend": 0.6612,
+      "dividend": 0.6612,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    }
+  ]
+}

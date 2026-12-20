@@ -444,6 +444,7 @@ export const en = {
   'fund.newsShown': (p: { shown: number; count: number }) => `Showing ${p.shown} of ${p.count}.`,
   'fund.newsOpens': 'opens in a new tab',
   'fund.marker': 'E',
+  'fund.dividendMarker': 'D',
 
   // ── errors (by error code; never by the server's message) ──
   'error.subject.chart': 'chart data',

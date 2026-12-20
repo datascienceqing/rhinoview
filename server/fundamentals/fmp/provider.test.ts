@@ -626,3 +626,27 @@ describe('invariant 11 — news is a window', () => {
     await expect(providerOver(fixtureFetch({ '/news/stock': () => json({ error: 'x' }) })).getNews('AAPL')).rejects.toBeInstanceOf(FmpUpstreamError);
   });
 });
+
+describe('invariant 12 — dividends', () => {
+  it('maps ex-date, amount and frequency, newest first', async () => {
+    const { events } = await createFixtureFundamentals().getDividends('MSFT');
+    const dates = events.map((e) => e.exDate);
+    // The fixture lists the special dividend out of order; the mapper sorts it in.
+    expect(dates).toEqual([...dates].sort().reverse());
+    expect(events.find((e) => e.frequency === 'Special')).toMatchObject({ exDate: '2024-11-20', amount: 3.1 });
+    expect(events[0]).toMatchObject({ exDate: '2026-08-19', amount: 0.88, adjustedAmount: 0.88, paymentDate: '2026-09-02' });
+  });
+
+  it('reads an empty FMP date as null, never as a guess (JPM)', async () => {
+    const { events } = await createFixtureFundamentals().getDividends('JPM');
+    const oldest = events[events.length - 1];
+    expect(oldest?.paymentDate).toBeNull();
+    expect(oldest?.exDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('answers an empty list for a known symbol that pays none, and UnknownSymbolError for an unknown one', async () => {
+    const provider = createFixtureFundamentals();
+    expect((await provider.getDividends('RIVN')).events).toEqual([]);
+    await expect(provider.getDividends('ZZZZ')).rejects.toBeInstanceOf(UnknownSymbolError);
+  });
+});

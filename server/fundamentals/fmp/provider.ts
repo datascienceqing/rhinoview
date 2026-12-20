@@ -21,6 +21,7 @@
  * `[]` there too, so the unknown-symbol decision stays with `/profile`.
  */
 import type {
+  DividendsResponse,
   EarningsResponse,
   FundamentalsOverview,
   NewsResponse,
@@ -34,9 +35,10 @@ import { FmpPaymentRequiredError, FmpUpstreamError } from '../../market/fmp/clie
 import type { FundamentalsProvider } from '../types';
 import { MAX_STATEMENT_ROWS } from '../lineItems';
 import { finishNews, newsWindow } from '../news';
-import { grossMarginIsInterestSpread, mapEarnings, mapNews, mapOverview, mapStatements } from './mapper';
+import { grossMarginIsInterestSpread, mapDividends, mapEarnings, mapNews, mapOverview, mapStatements } from './mapper';
 import type { FmpOverviewParts } from './mapper';
 import {
+  dividendsResponse,
   earningsResponse,
   gradesResponse,
   keyMetricsTtmResponse,
@@ -158,6 +160,14 @@ export class FmpFundamentalsProvider implements FundamentalsProvider {
       if (page === NEWS_MAX_PAGES - 1) more = true;
     }
     return finishNews(sym, window, nowMs, mapNews(rows), more);
+  }
+
+  /** A symbol with no dividend answers `[]` here, so the unknown-symbol decision stays with `/profile`. */
+  async getDividends(symbol: string): Promise<DividendsResponse> {
+    const profile = await this.fetchProfile(symbol);
+    const sym = profile.symbol.toUpperCase();
+    const body = await this.source.getJson('/dividends', { symbol: sym });
+    return mapDividends(sym, parseRows(dividendsResponse, '/dividends', body));
   }
 
   /** The unknown-symbol decision: an empty `profile` array, or a symbol-scope 402. */

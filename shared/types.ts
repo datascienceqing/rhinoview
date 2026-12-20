@@ -673,6 +673,30 @@ export interface EarningsResponse {
   events: EarningsEvent[];
 }
 
+/**
+ * One cash dividend. `exDate` is the ex-dividend date: a buyer on or after it does not get
+ * this dividend. Every field the provider may omit is nullable.
+ */
+export interface DividendEvent {
+  exDate: string; // 'YYYY-MM-DD'
+  /** Cash per share as declared, in the listing currency. Not adjusted for later splits. */
+  amount: number | null;
+  /** `amount` adjusted for the splits after `exDate`, so it compares with today's share. */
+  adjustedAmount: number | null;
+  paymentDate: string | null; // 'YYYY-MM-DD'
+  /** The provider's label, for example "Quarterly", "Annual" or "Special". */
+  frequency: string | null;
+}
+
+/**
+ * `GET /api/fundamentals/dividends?symbol=` — every dividend the provider knows, NEWEST
+ * first, announced future ex-dates included. An empty list is valid: many companies pay none.
+ */
+export interface DividendsResponse {
+  symbol: string;
+  events: DividendEvent[];
+}
+
 /** Calendar months of news the news endpoint covers, ending today (New York date). */
 export const NEWS_WINDOW_MONTHS = 2;
 /** Most articles in one news response. A busier window drops its OLDEST articles. */

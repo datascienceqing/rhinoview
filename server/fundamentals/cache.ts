@@ -11,6 +11,7 @@
  * mutate them (the routes only serialise them).
  */
 import type {
+  DividendsResponse,
   EarningsResponse,
   FundamentalsOverview,
   NewsResponse,
@@ -24,6 +25,8 @@ export const OVERVIEW_TTL_MS = 6 * 60 * 60 * 1000;
 export const STATEMENTS_TTL_MS = 6 * 60 * 60 * 1000;
 export const EARNINGS_TTL_MS = 60 * 60 * 1000;
 export const NEWS_TTL_MS = 15 * 60 * 1000;
+/** A dividend is declared weeks before its ex-date, so hours are fresh enough. */
+export const DIVIDENDS_TTL_MS = 6 * 60 * 60 * 1000;
 /** Bounds memory: a long-running server must not hold every symbol ever asked for. */
 export const MAX_CACHE_ENTRIES = 500;
 
@@ -60,6 +63,10 @@ export class CachedFundamentalsProvider implements FundamentalsProvider {
 
   getNews(symbol: string): Promise<NewsResponse> {
     return this.cached(`news|${norm(symbol)}`, NEWS_TTL_MS, () => this.inner.getNews(symbol));
+  }
+
+  getDividends(symbol: string): Promise<DividendsResponse> {
+    return this.cached(`dividends|${norm(symbol)}`, DIVIDENDS_TTL_MS, () => this.inner.getDividends(symbol));
   }
 
   get size(): number {

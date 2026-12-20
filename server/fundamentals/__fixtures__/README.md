@@ -31,6 +31,12 @@ text and link is invented; links go to `example.com`. RIVN answers an empty list
 valid: a known symbol can have no news. JPM and TSM have no news fixture, which the
 fixture source also answers with an empty list.
 
+`dividends.json` (AAPL, MSFT, JPM, TSM) is also WRITTEN by hand, in the shape of a
+`/dividends` response recorded on 2026-12-19. The amounts and dates are invented. JPM's
+oldest rows and TSM's declaration dates are `""`, as FMP sends them. MSFT has a
+`Special` row out of date order. RIVN has no file, which answers an empty list: it pays no
+dividend.
+
 `_gated/` holds FMP's own HTTP 402 bodies for quarterly `ratios` and `key-metrics`,
 which the Starter plan does not include. They are error text, not data.
 

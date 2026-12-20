@@ -13,19 +13,10 @@ import { useCapabilities } from '../data';
 import { useTheme } from '../theme';
 import { outcomeOf, useEarnings } from './earnings';
 import { newYorkMidnight } from './nyTime';
+import { themeColor } from './themeColor';
 import { useI18n } from '../i18n';
 
 const NONE: readonly ChartMarker[] = [];
-
-/** Canvas drawing cannot resolve `var(--up)`, so read the theme's value, with the stock fallback. */
-function themeColor(name: string, fallback: string): string {
-  try {
-    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    return v === '' ? fallback : v;
-  } catch {
-    return fallback;
-  }
-}
 
 export function useEarningsMarkers(symbol: string): readonly ChartMarker[] {
   const caps = useCapabilities();

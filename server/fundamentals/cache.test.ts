@@ -8,6 +8,7 @@ import {
   EARNINGS_TTL_MS,
   MAX_CACHE_ENTRIES,
   NEWS_TTL_MS,
+  DIVIDENDS_TTL_MS,
   OVERVIEW_TTL_MS,
   STATEMENTS_TTL_MS,
 } from './cache';
@@ -21,15 +22,17 @@ function setup() {
   const statements = vi.fn((symbol: string) => Promise.resolve({ symbol } as unknown as StatementsResponse));
   const earnings = vi.fn((symbol: string) => Promise.resolve({ symbol, events: [] } as EarningsResponse));
   const news = vi.fn((symbol: string) => Promise.resolve({ symbol, articles: [] } as unknown as NewsResponse));
+  const dividends = vi.fn((symbol: string) => Promise.resolve({ symbol, events: [] }));
   const inner: FundamentalsProvider = {
     available: true,
     getOverview: overview,
     getStatements: statements,
     getEarnings: earnings,
     getNews: news,
+    getDividends: dividends,
   };
   const cache = new CachedFundamentalsProvider(inner, () => t);
-  return { cache, overview, statements, earnings, news, advance: (ms: number) => void (t += ms) };
+  return { cache, overview, statements, earnings, news, dividends, advance: (ms: number) => void (t += ms) };
 }
 
 describe('TTLs', () => {
@@ -38,6 +41,18 @@ describe('TTLs', () => {
     expect(STATEMENTS_TTL_MS).toBe(6 * HOUR);
     expect(EARNINGS_TTL_MS).toBe(1 * HOUR);
     expect(NEWS_TTL_MS).toBe(15 * 60_000);
+    expect(DIVIDENDS_TTL_MS).toBe(6 * HOUR);
+  });
+
+  it('serves dividends from cache until exactly 6 h, per symbol in any case', async () => {
+    const { cache, dividends, advance } = setup();
+    await cache.getDividends('AAPL');
+    advance(DIVIDENDS_TTL_MS - 1);
+    await cache.getDividends('aapl');
+    expect(dividends).toHaveBeenCalledTimes(1);
+    advance(1);
+    await cache.getDividends('AAPL');
+    expect(dividends).toHaveBeenCalledTimes(2);
   });
 
   it('serves news from cache until exactly 15 min, per symbol in any case', async () => {
@@ -140,6 +155,7 @@ describe('what is cached', () => {
       getStatements: vi.fn(),
       getEarnings: vi.fn(),
       getNews: vi.fn(),
+      getDividends: vi.fn(),
     };
     expect(new CachedFundamentalsProvider(inner).available).toBe(false);
   });

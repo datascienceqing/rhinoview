@@ -1,0 +1,140 @@
+{
+  "status": 200,
+  "path": "/dividends?symbol=TSM",
+  "fetchedAt": "2026-12-19T00:00:00.000Z",
+  "synthetic": true,
+  "body": [
+    {
+      "symbol": "TSM",
+      "date": "2026-09-15",
+      "recordDate": "2026-09-15",
+      "paymentDate": "2026-09-29",
+      "declarationDate": "2026-09-03",
+      "adjDividend": 0.74,
+      "dividend": 0.74,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2026-06-15",
+      "recordDate": "2026-06-15",
+      "paymentDate": "2026-06-29",
+      "declarationDate": "2026-06-03",
+      "adjDividend": 0.74,
+      "dividend": 0.74,
+      "yield": 0.45,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2026-03-16",
+      "recordDate": "2026-03-16",
+      "paymentDate": "2026-03-30",
+      "declarationDate": "2026-03-04",
+      "adjDividend": 0.74,
+      "dividend": 0.74,
+      "yield": 0.5,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2025-12-15",
+      "recordDate": "2025-12-15",
+      "paymentDate": "2025-12-29",
+      "declarationDate": "2025-12-03",
+      "adjDividend": 0.74,
+      "dividend": 0.74,
+      "yield": 0.55,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2025-09-15",
+      "recordDate": "2025-09-15",
+      "paymentDate": "2025-09-29",
+      "declarationDate": "2025-09-03",
+      "adjDividend": 0.6607,
+      "dividend": 0.6607,
+      "yield": 0.6,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2025-06-16",
+      "recordDate": "2025-06-16",
+      "paymentDate": "2025-06-30",
+      "declarationDate": "2025-06-04",
+      "adjDividend": 0.6607,
+      "dividend": 0.6607,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2025-03-17",
+      "recordDate": "2025-03-17",
+      "paymentDate": "2025-03-31",
+      "declarationDate": "2025-03-05",
+      "adjDividend": 0.6607,
+      "dividend": 0.6607,
+      "yield": 0.45,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2024-12-16",
+      "recordDate": "2024-12-16",
+      "paymentDate": "2024-12-30",
+      "declarationDate": "2024-12-04",
+      "adjDividend": 0.6607,
+      "dividend": 0.6607,
+      "yield": 0.5,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2024-09-16",
+      "recordDate": "2024-09-16",
+      "paymentDate": "2024-09-30",
+      "declarationDate": "2024-09-04",
+      "adjDividend": 0.5899,
+      "dividend": 0.5899,
+      "yield": 0.55,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2024-06-17",
+      "recordDate": "2024-06-17",
+      "paymentDate": "2024-07-01",
+      "declarationDate": "",
+      "adjDividend": 0.5899,
+      "dividend": 0.5899,
+      "yield": 0.6,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2024-03-15",
+      "recordDate": "2024-03-15",
+      "paymentDate": "2024-03-29",
+      "declarationDate": "",
+      "adjDividend": 0.5899,
+      "dividend": 0.5899,
+      "yield": 0.4,
+      "frequency": "Quarterly"
+    },
+    {
+      "symbol": "TSM",
+      "date": "2023-12-15",
+      "recordDate": "2023-12-15",
+      "paymentDate": "2023-12-29",
+      "declarationDate": "",
+      "adjDividend": 0.5899,
+      "dividend": 0.5899,
+      "yield": 0.45,
+      "frequency": "Quarterly"
+    }
+  ]
+}

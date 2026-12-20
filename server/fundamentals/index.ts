@@ -23,6 +23,7 @@ export const UNAVAILABLE_FUNDAMENTALS: FundamentalsProvider = {
   getStatements: (symbol) => Promise.reject(new UnknownSymbolError(symbol)),
   getEarnings: (symbol) => Promise.reject(new UnknownSymbolError(symbol)),
   getNews: (symbol) => Promise.reject(new UnknownSymbolError(symbol)),
+  getDividends: (symbol) => Promise.reject(new UnknownSymbolError(symbol)),
 };
 
 export interface CreateFundamentalsOptions {

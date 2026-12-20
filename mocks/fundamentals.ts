@@ -8,7 +8,7 @@ import { http } from 'msw';
 import type { StatementKind, StatementPeriod } from '@shared/types';
 import { DEFAULT_EARNINGS_LIMIT, MAX_EARNINGS_LIMIT } from '@shared/types';
 import { fail, ok } from './envelope';
-import { earningsFor, hasFundamentals, newsFor, overviewFor, statementsFor } from './fundamentalsData';
+import { dividendsFor, earningsFor, hasFundamentals, newsFor, overviewFor, statementsFor } from './fundamentalsData';
 
 const badRequest = (message: string) => fail({ code: 'BAD_REQUEST', message });
 
@@ -69,6 +69,11 @@ export function createFundamentalsHandlers() {
     http.get('*/api/fundamentals/news', ({ request }) => {
       const r = resolveSymbol(new URL(request.url));
       return 'response' in r ? r.response : ok(newsFor(r.symbol));
+    }),
+
+    http.get('*/api/fundamentals/dividends', ({ request }) => {
+      const r = resolveSymbol(new URL(request.url));
+      return 'response' in r ? r.response : ok(dividendsFor(r.symbol));
     }),
   ];
 }

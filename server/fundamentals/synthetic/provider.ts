@@ -19,11 +19,16 @@
  *     a bigger company, and P/E, P/S and yields are computed against that same price.
  *   - ETFs have no financial statements: overview sections are `unavailable`, statements
  *     and earnings are empty. A symbol outside the universe is unknown.
+ *   - Dividends follow the cash-flow statement: each quarter's dividends paid over its share
+ *     count, with the ex-date 40 days after the quarter ends (moved off a weekend). A
+ *     company with no payout has an empty list.
  *   - News is seeded per symbol and New York day, so an article keeps its time and title
  *     as the window moves. Only which days fall in the window follows the clock. Every
  *     article says it is synthetic, and none has a link: there is no page to open.
  */
 import type {
+  DividendEvent,
+  DividendsResponse,
   EarningsEvent,
   EarningsResponse,
   FundamentalsOverview,
@@ -132,6 +137,12 @@ function fiscalLabel(year: number, month: number, fyEndMonth: number): { fiscalY
 }
 
 const DAY_MS = 86_400_000;
+
+/** Saturday and Sunday move to the next Monday: an ex-date is a trading day. */
+function weekdayOnOrAfter(ms: number): number {
+  const day = new Date(ms).getUTCDay();
+  return day === 6 ? ms + 2 * DAY_MS : day === 0 ? ms + DAY_MS : ms;
+}
 const sum = (rows: readonly Lines[], key: string): number => rows.reduce((acc, row) => acc + (row[key] ?? 0), 0);
 
 // ───────────────────────────── the model ─────────────────────────────
@@ -426,6 +437,29 @@ export class SyntheticFundamentalsProvider implements FundamentalsProvider {
         revenueEstimate: co.nextRevenue,
       };
       return { symbol: model.symbol, events: [upcoming, ...reported] };
+    });
+  }
+
+  getDividends(symbol: string): Promise<DividendsResponse> {
+    return this.run(symbol, (model) => {
+      const co = model.type === 'CS' ? this.company(model) : null;
+      const events: DividendEvent[] = [];
+      for (const q of co?.quarters ?? []) {
+        const paid = -(q.cashflow.netDividendsPaid ?? 0);
+        const shares = q.income.weightedAverageShsOutDil ?? 0;
+        if (paid <= 0 || shares <= 0) continue;
+        const perShare = round4(paid / shares);
+        events.push({
+          exDate: isoDate(weekdayOnOrAfter(Date.parse(`${q.periodEnd}T00:00:00Z`) + 40 * DAY_MS)),
+          amount: perShare,
+          // The synthetic engine has no splits, so the adjusted amount is the amount.
+          adjustedAmount: perShare,
+          paymentDate: isoDate(weekdayOnOrAfter(Date.parse(`${q.periodEnd}T00:00:00Z`) + 54 * DAY_MS)),
+          frequency: 'Quarterly',
+        });
+      }
+      // Quarters are newest first, so the events are too.
+      return { symbol: model.symbol, events };
     });
   }
 

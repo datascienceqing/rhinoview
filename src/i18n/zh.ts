@@ -438,6 +438,7 @@ export const zh: typeof en = {
   'fund.newsShown': (p: { shown: number; count: number }) => `显示 ${p.shown} / ${p.count} 篇。`,
   'fund.newsOpens': '在新标签页中打开',
   'fund.marker': '财',
+  'fund.dividendMarker': '息',
 
   // ── errors ──
   'error.subject.chart': '图表数据',

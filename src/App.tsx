@@ -6,7 +6,7 @@ import { AlertBell, AlertDialog, AlertToasts, AlertsProvider, AlertsWindow } fro
 import type { EventSourceFactory } from './alerts';
 import { DataSourceProvider, HttpDataSource, useCapabilities } from './data';
 import type { DataSource } from './data';
-import { FundamentalsDrawer, useEarningsMarkers } from './fundamentals';
+import { FundamentalsDrawer, useChartEventMarkers } from './fundamentals';
 import { LayoutSwitcher } from './layouts';
 import { WatchlistPanel } from './watchlist';
 import { WorkspaceProvider, useActiveChart } from './workspace';
@@ -106,7 +106,7 @@ function Shell() {
   const { t } = useI18n();
   const { chart, setSymbol, setTimeframe, setChartType } = useActiveChart();
   const capabilities = useCapabilities();
-  const markers = useEarningsMarkers(chart.symbol);
+  const markers = useChartEventMarkers(chart.symbol);
   const [financialsOpen, setFinancialsOpen] = useState(false);
   const financialsButton = useRef<HTMLButtonElement>(null);
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();

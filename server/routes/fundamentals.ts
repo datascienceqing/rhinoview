@@ -1,5 +1,5 @@
 /**
- * `GET /api/fundamentals/{overview,statements,earnings,news}`.
+ * `GET /api/fundamentals/{overview,statements,earnings,news,dividends}`.
  * See docs/CONTRACT.md (Phase 5) and server/fundamentals/types.ts.
  *
  * Handlers: zod-parse the query, call the provider, render the envelope. Provider errors
@@ -95,5 +95,9 @@ export function registerFundamentalsRoutes(app: FastifyInstance, deps: Fundament
 
   app.get('/api/fundamentals/news', (req, reply) =>
     serve(req, reply, overviewQuery, (q) => fundamentals.getNews(q.symbol)),
+  );
+
+  app.get('/api/fundamentals/dividends', (req, reply) =>
+    serve(req, reply, overviewQuery, (q) => fundamentals.getDividends(q.symbol)),
   );
 }
