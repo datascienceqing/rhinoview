@@ -2,7 +2,7 @@
  * Gathers the inputs of `buildFacts` from the market service and the fundamentals
  * provider, and reads the direction and the reason from the question.
  */
-import type { Bar, Timeframe } from '@shared/types';
+import type { Bar, SocialScan, Timeframe } from '@shared/types';
 import type { FundamentalsProvider } from '../fundamentals/types';
 import type { MarketService } from '../provider/service';
 import type { FactsInput } from './facts/build';
@@ -52,6 +52,8 @@ export interface LoadDeps {
   fundamentals: FundamentalsProvider;
   now: () => number;
   provider: string;
+  /** The social scan cache. Read only: the analysis never starts a scan. */
+  social?: { cached(symbol: string): SocialScan | null } | null;
 }
 
 /** Throws the service's ApiFailure when the daily bars fail (unknown symbol, no data). Other parts are optional. */
@@ -84,5 +86,6 @@ export async function loadFactsInput(deps: LoadDeps, symbol: string, question: s
     earnings,
     analysts: overview && !overview.unavailable.includes('analyst') ? overview.analyst : null,
     news,
+    social: deps.social?.cached(quote?.symbol ?? symbol) ?? null,
   };
 }

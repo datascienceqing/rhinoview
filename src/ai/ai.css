@@ -278,3 +278,152 @@
   margin: 4px 0 0;
   padding-left: 16px;
 }
+
+/* ── Social search (docs/SOCIAL_SCAN_PLAN.md) ── */
+.social {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.social-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.social-title {
+  flex: 1;
+  font-weight: 600;
+}
+.social-body p {
+  margin: 6px 0;
+}
+.social-meta,
+.social-sources {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.social-sources {
+  margin: 4px 0;
+  padding-left: 16px;
+}
+.social-src.warn,
+.social-injection {
+  color: var(--warn);
+}
+.social-notes h5,
+.social-bottom h5 {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.social-notes.catalyst h5,
+.social-bull {
+  color: var(--up);
+}
+.social-notes.risk h5,
+.social-bear {
+  color: var(--down);
+}
+.social-bull,
+.social-bear {
+  font-weight: 600;
+}
+.social-notes ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.social-notes li {
+  margin: 4px 0;
+}
+.social-date {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.social-link {
+  margin-right: 6px;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+/* ── Feedback and learning (docs/AI_LEARNING_PLAN.md) ── */
+.ai-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.ai-feedback .icon-button.on {
+  outline: 1px solid var(--accent);
+}
+.ai-feedback-comment {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 6px;
+}
+.ai-feedback-comment input {
+  flex: 1;
+}
+.ai-feedback-done {
+  color: var(--up);
+}
+.ai-learning-toggle.on {
+  color: var(--accent);
+  font-weight: 600;
+}
+.ai-learning {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.ai-learning h5 {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.learn-stats {
+  margin: 4px 0;
+  font-size: 12px;
+}
+.learn-skill {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+.learn-rules,
+.learn-diff,
+.learn-versions ul {
+  margin: 4px 0;
+  padding-left: 16px;
+  font-size: 12px;
+}
+.learn-diff {
+  list-style: none;
+  padding-left: 4px;
+}
+.learn-diff .added {
+  color: var(--up);
+}
+.learn-diff .removed {
+  color: var(--down);
+  text-decoration: line-through;
+}
+.learn-proposal {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.learn-actions {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0;
+}
+.learn-current {
+  color: var(--text-dim);
+}

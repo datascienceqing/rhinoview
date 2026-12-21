@@ -5,7 +5,10 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-export type SkillName = 'trade-check' | 'alert-explain';
+export type SkillName = 'trade-check' | 'alert-explain' | 'social-scan' | 'skill-review';
+
+/** Skills with their own input and a JSON output: they do not get the common rules. */
+const OWN_FORMAT: ReadonlySet<SkillName> = new Set(['social-scan', 'skill-review']);
 
 export interface Skill {
   name: SkillName;
@@ -37,7 +40,7 @@ export function parseSkill(name: SkillName, text: string): Skill {
   const version = /^version:\s*(\S+)/m.exec(m[1] as string)?.[1] ?? 'unknown';
   // The part after the marker is for developers: decisions, backtest results, server rules.
   const body = (m[2] as string).split(DEVELOPER_NOTES)[0] as string;
-  return { name, version, body: `${body.trim()}\n${COMMON_RULES}` };
+  return { name, version, body: OWN_FORMAT.has(name) ? `${body.trim()}\n` : `${body.trim()}\n${COMMON_RULES}` };
 }
 
 const cache = new Map<SkillName, Promise<Skill>>();

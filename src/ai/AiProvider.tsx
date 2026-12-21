@@ -40,6 +40,8 @@ export interface AiAnalysis {
   stale: boolean;
   missing: string[];
   error: string | null;
+  /** The id that the server gave the analysis, for the feedback. Null for an explanation. */
+  analysisId: string | null;
 }
 
 /** The result of "AI alerts…" on the chart menu. */
@@ -143,7 +145,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
     const sym = symbol.toUpperCase();
     setOpen(true);
     setShowMarks(true);
-    setAnalysis({ kind, symbol: sym, history, question, status: 'loading', text: '', check: null, marks: null, synthetic: false, stale: false, missing: [], error: null });
+    setAnalysis({ kind, symbol: sym, history, question, status: 'loading', text: '', check: null, marks: null, synthetic: false, stale: false, missing: [], error: null, analysisId: null });
     const update = (f: (a: AiAnalysis) => AiAnalysis) => {
       if (controller.current === ac) setAnalysis((a) => (a ? f(a) : a));
     };
@@ -153,7 +155,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
         if (ev.type === 'facts') {
           const check = (ev.facts.dataCheck ?? {}) as { stale?: boolean; missing?: string[] };
           update((a) => ({
-            ...a, status: 'streaming', symbol: ev.symbol, marks: ev.marks,
+            ...a, status: 'streaming', symbol: ev.symbol, marks: ev.marks, analysisId: ev.analysisId ?? null,
             synthetic: ev.facts.synthetic === true, stale: check.stale === true, missing: check.missing ?? [],
           }));
         } else if (ev.type === 'delta') update((a) => ({ ...a, text: a.text + ev.text }));

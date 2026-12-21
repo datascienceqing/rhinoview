@@ -16,6 +16,8 @@ export interface ApiRouteOptions {
   fundamentalsAvailable: boolean;
   /** Whether the AI endpoints are served; reported by /api/capabilities. */
   aiAvailable?: boolean;
+  /** Whether the social scan is served; reported by /api/capabilities. */
+  socialAvailable?: boolean;
 }
 
 export function registerApiRoutes(app: FastifyInstance, service: MarketService, opts: ApiRouteOptions): void {
@@ -36,7 +38,7 @@ export function registerApiRoutes(app: FastifyInstance, service: MarketService, 
   );
 
   app.get('/api/capabilities', (_req, reply) =>
-    respond(reply, (): Capabilities => ({ ...service.capabilities(), fundamentals: opts.fundamentalsAvailable, ai: opts.aiAvailable ?? false })),
+    respond(reply, (): Capabilities => ({ ...service.capabilities(), fundamentals: opts.fundamentalsAvailable, ai: opts.aiAvailable ?? false, social: opts.socialAvailable ?? false })),
   );
 
   app.get('/api/search', (req, reply) =>

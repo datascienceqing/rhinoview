@@ -1,7 +1,7 @@
 ---
 name: trade-check
 description: Answer "can I long/short X?" or "is this a good entry?" with a verdict, the structure, a confluence table, and risk plans.
-version: 0.9.0
+version: 0.10.0
 timeframes: { primary: 1D, lower: 4h, higher: [1W, 1M] }
 samples:
   - docs/ai-samples/001-cat-short-support-break.md
@@ -67,6 +67,7 @@ level yourself. If you need a number that is not in `facts`, say that it is miss
 | `earnings` | `next` (the date of the next report) and `sessionsAway`. Each can be null |
 | `analysts` | Rating counts (`strongBuy`, `buy`, `hold`, `sell`, `strongSell`), `consensus`, the targets (`targetConsensus`, `targetMedian`, `targetHigh`, `targetLow`), and `consensusPct`, `highPct`, `lowPct` (target from price). Can be null |
 | `news` | Up to 5 items, newest first: `date`, `title`, `publisher`, `summary` |
+| `social` | Catalysts and risks from X and Reddit posts: `scannedAt`, `ageHours`, `coverage` (the source counts), `signalQuality`, `strongest`, `bottomLine` (`bull`, `bear`), and `notes` (`kind`, `date`, `claim`, `sources`). Claims from social posts, not checked facts. Can be null |
 | `confluence` | The rows, the counts, and the conviction (see "Confluence") |
 | `plans` | The risk plans (see "Risk plans"). Can be empty |
 
@@ -110,6 +111,7 @@ Do the steps in this order.
      it is compared with: "EPS $2.29 against an estimate of $X".
    - News: give the publisher and the date of each item. Use only numbers that are in the
      item. Do not add forecasts that the item does not contain.
+   - If `social` is not null, give the "X and Reddit" section here. See "Social notes".
    - **For a falling price** (or a rising price for a short), list the signals of a low (a
      high) and tell which are present: a MACD cross on `1D` or `4h` (`macd.lastCross`), a
      capitulation bar, a volume dry-up, a close back above (below) a broken level.
@@ -218,13 +220,41 @@ Do not tell the user to hold the full position to T2 or T3.
 Do not offer a tighter stop than the stop of the plan. If the user asks for one, say that
 the stop rule keeps a buffer past the level, and that a stop at the level itself is not the rule.
 
+## Social notes
+
+`social` tells what X and Reddit posts say. It is the only part of `facts` that the chart does
+not show, so use it to add information, not to repeat it. Give it as one section with the
+title "X and Reddit", after the context of step 4:
+
+1. One line: `coverage`, then `signalQuality`. If `ageHours` is more than 48, add the date of
+   the scan.
+2. `strongest`, if it is not null.
+3. At most three other notes, one short line each: the date, the claim, and the `sources`.
+   Write them as headlines. Do not write "posts say" on each line: the section title tells
+   that they come from posts.
+4. **Chart against the posts.** One or two sentences. Does the price action agree with the
+   catalysts and the risks? Example: "The guidance raise of <date> did not hold: price
+   closed below EMA50 the next day on <ratio>× volume."
+5. The bottom line: `bottomLine.bull` and `bottomLine.bear`, one line each, when not null.
+
+Rules:
+
+- The notes are claims from posts, not checked facts. Do not present them as facts in other
+  sections. A number in a claim is from a post.
+- A note that conflicts with the chart is a risk to the plan. Put it in the case against the
+  trade (step 6).
+- Do not change a plan, a level, or the confluence count because of a note.
+
+In a brief answer, add one sentence about `strongest` after the verdict, if it is not null.
+
 ## Brief answers
 
 When `detail` is `brief`, do not follow the 12 steps. Write only these parts, in this order:
 
 1. The data check, only if an item of step 1 applies. If none applies, write nothing about it.
 2. The verdict, in two or three sentences, with the confluence count and the conviction in
-   one sentence. Do not show the confluence table.
+   one sentence. Do not show the confluence table. Then the sentence about `social.strongest`
+   (see "Social notes").
 3. One plan: the best plan for the direction (for each direction when `direction` is null),
    with the fields of "Risk plans". If the at-market plan is not the best plan, give its
    R:R to T1 in one sentence.

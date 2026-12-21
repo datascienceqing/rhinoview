@@ -629,6 +629,88 @@ The model uses the `alert-explain` skill.
 
 ---
 
+# Social scan
+
+The plan is `docs/SOCIAL_SCAN_PLAN.md`. The types are in `shared/types.ts` under the Social
+scan banner. The server finds and filters the posts; the model sorts them into catalysts and
+risks. Every link comes from the server's list of fetched posts, never from the model text.
+
+## `GET /api/capabilities` — one new field
+
+`social: boolean` — true when `DEEPSEEK_API_KEY` is set and `TWITTER_BEARER_TOKEN` or the
+three `REDDIT_*` values are set. When false, the UI hides the social section.
+
+## `POST /api/social/scan`
+
+**Body:** `SocialScanRequest` — `{ symbol, refresh? }`, strict.
+
+**Success:** `ApiResult<SocialScanResponse>` — `{ scan, cached }`. Only the "Social search"
+button of the AI panel calls this endpoint.
+
+- `scan.sources` has the counts that the server calculated: `fetched`, `kept` (real posts),
+  `offTopic`, `spam` (bot and promo posts removed), `days`, and `accounts` (X) or
+  `subreddits` (Reddit).
+- The model writes `signalQuality`, `strongest`, `bottomLine`, and the note claims.
+
+- A scan of the last `SOCIAL_SCAN_TTL_SECONDS` (6 h) comes from the cache (`cached: true`),
+  unless `refresh` is true. A cache hit makes no upstream call and does not count.
+- Otherwise the server searches X (14 days) and Reddit (1 month, then 1 year when fewer than 5
+  posts remain), filters the posts, and makes one DeepSeek call with the `social-scan` skill.
+- A failure of one source is not a failure of the scan: that source gets `status: 'failed'`.
+  When no source gives a post, the scan has no notes and makes no DeepSeek call.
+- A note that names no fetched post is dropped and counted in `dropped`.
+
+| Case | Code |
+|---|---|
+| Not configured (`social: false`) | `INTERNAL` (500), "The social scan is not configured." |
+| Bad body | `BAD_REQUEST` (400) |
+| Daily limit reached (`SOCIAL_DAILY_SCAN_LIMIT`, default 20, per New York day) | `RATE_LIMITED` (429) |
+| Every configured source failed | `UPSTREAM_ERROR` (502) |
+| DeepSeek errors | as for `POST /api/ai/analyze` |
+
+## `facts.social` in `POST /api/ai/analyze`
+
+The `facts` event gets `social`: the cached scan of the symbol when it is at most 7 days old,
+else null. It has `scannedAt` (date), `ageHours`, `coverage` (the source counts as one line),
+`signalQuality`, `strongest`, `bottomLine`, and the notes as `{ kind, date, claim, sources }`
+without URLs. The analysis never starts a scan.
+
+
+## `GET /api/social/lessons?symbol=` and `DELETE /api/social/lessons/:id`
+
+`GET` gives `SocialLessonsResponse`: the Hermes seeds of the ticker, then the learned lessons,
+newest first. Local data only. `DELETE` removes a learned lesson (`{ deleted: true }`); a seed
+id or an unknown id gives `NOT_FOUND`. Both answer `INTERNAL` when the social scan is off.
+
+`SocialSourceInfo.injection` counts the posts that the injection buffer removed.
+`SocialScan.lessonsAdded` counts the new lessons that the search saved.
+
+# AI learning
+
+The plan is `docs/AI_LEARNING_PLAN.md`. The types are in `shared/types.ts` under the AI
+learning banner. All data is in the gitignored `AI_LEARNING_DIR`. Without the learning stores,
+each route answers `INTERNAL` (500), "AI learning is not configured."
+
+- **`facts` event:** `analysisId` — the id of the analysis, for the feedback and the outcomes.
+- **`POST /api/ai/feedback`:** body `AiFeedbackRequest`, strict. `comment` at most 500
+  characters. A second rating of the same `kind` and `targetId` replaces the first.
+  Success: `{ saved: true }`.
+- **`GET /api/ai/outcomes`:** checks the open plans on the daily bars first (at most 15
+  symbols), then gives `AiOutcomesResponse`.
+- **`GET /api/ai/skills`:** `AiSkillsResponse`, one `SkillLearningState` for each reviewable
+  skill (`trade-check`, `social-scan`).
+- **`POST /api/ai/skills/review`:** body `{ skill }`. One DeepSeek call that saves a proposal.
+  `RATE_LIMITED` after 10 reviews in a New York day; `UPSTREAM_ERROR` when the model returns
+  no JSON. Success: `{ reviewed: skill }`.
+- **`POST /api/ai/skills/:skill/approve`:** makes the proposal the new active version. Gives the
+  new `LearnedVersionInfo`. No proposal: `NOT_FOUND`.
+- **`POST /api/ai/skills/:skill/reject`:** removes the proposal. No proposal: `NOT_FOUND`.
+- **`POST /api/ai/skills/:skill/activate`:** body `{ version }`; 0 means the base skill only.
+  Unknown version: `NOT_FOUND`.
+- An unknown `:skill` gives `BAD_REQUEST`.
+
+---
+
 ## `GET /api/options/put-skew`
 
 Implied volatilities of the option chain at a constant tenor, one value set for each trading

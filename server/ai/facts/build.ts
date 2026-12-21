@@ -5,7 +5,7 @@
  * number that the model may quote is here, so the model never calculates (docs/AI_HELPER_PLAN.md,
  * section 3). Prices are rounded for the model; the calculations use the raw values.
  */
-import type { AnalystConsensus, Bar, EarningsEvent, NewsArticle, Snapshot } from '@shared/types';
+import type { AnalystConsensus, Bar, EarningsEvent, NewsArticle, Snapshot, SocialScan } from '@shared/types';
 import { computeFvg } from '../../../src/indicators/fvg';
 import { atr, ema, macd, rsi } from '../../../src/indicators/math';
 import { DEFAULT_PARAMS } from '../../../src/indicators/types';
@@ -35,6 +35,52 @@ export interface FactsInput {
   analysts: AnalystConsensus | null;
   /** Newest first. */
   news: readonly NewsArticle[];
+  /** The cached social scan of the symbol, or null. The analysis never starts a scan. */
+  social?: SocialScan | null;
+}
+
+/** A cached social scan older than this is not in the facts. */
+export const SOCIAL_MAX_AGE_DAYS = 7;
+
+export interface SocialFacts {
+  scannedAt: string;
+  ageHours: number;
+  signalQuality: string;
+  strongest: string | null;
+  bottomLine: { bull: string | null; bear: string | null };
+  /** The source comment that the server calculated, for example "X: 30 real posts from 24 accounts, 52 bots removed". */
+  coverage: string;
+  notes: { kind: 'catalyst' | 'risk'; date: string; claim: string; sources: string[] }[];
+}
+
+/** The server's source comment: real posts, accounts or subreddits, and removed bots. */
+export function socialCoverage(scan: SocialScan): string {
+  const x = scan.sources.x;
+  const r = scan.sources.reddit;
+  const parts: string[] = [];
+  if (x.status === 'ok') parts.push(`X: ${x.kept} real posts${x.accounts ? ` from ${x.accounts} accounts` : ''} of ${x.fetched}, ${x.spam} bot or promo posts removed${x.injection ? `, ${x.injection} injection-like removed` : ''}, ${x.days} days`);
+  else parts.push(`X: ${x.status}`);
+  if (r.status === 'ok') {
+    const subs = (r.subreddits ?? []).map((s) => `r/${s.name} ${s.posts}`).join(', ');
+    parts.push(`Reddit: ${r.kept} real posts${subs ? ` (${subs})` : ''}, ${r.spam} spam removed${r.injection ? `, ${r.injection} injection-like removed` : ''}, ${r.days} days`);
+  } else parts.push(`Reddit: ${r.status}`);
+  return parts.join('; ');
+}
+
+/** The social scan for the model: no URLs, only the post labels. Null when absent or old. */
+export function socialFacts(scan: SocialScan | null | undefined, askedAt: number): SocialFacts | null {
+  if (!scan) return null;
+  const ageSeconds = askedAt - scan.scannedAt;
+  if (ageSeconds > SOCIAL_MAX_AGE_DAYS * 86_400) return null;
+  return {
+    scannedAt: new Date(scan.scannedAt * 1000).toISOString().slice(0, 10),
+    ageHours: Math.max(0, Math.round(ageSeconds / 3600)),
+    signalQuality: scan.signalQuality,
+    strongest: scan.strongest,
+    bottomLine: scan.bottomLine ?? { bull: null, bear: null },
+    coverage: socialCoverage(scan),
+    notes: scan.notes.map((n) => ({ kind: n.kind, date: n.date, claim: n.claim, sources: n.links.map((l) => l.label) })),
+  };
 }
 
 export interface TimeframeFacts {
@@ -97,6 +143,8 @@ export interface Facts {
   earnings: { next: string | null; sessionsAway: number | null };
   analysts: (AnalystConsensus & { consensusPct: number | null; highPct: number | null; lowPct: number | null }) | null;
   news: { date: string; title: string; publisher: string | null; summary: string | null; url: string | null }[];
+  /** Catalysts and risks from X and Reddit (docs/SOCIAL_SCAN_PLAN.md). Claims, not checked facts. */
+  social: SocialFacts | null;
   confluence: ConfluenceResult;
   plans: Plan[];
   marks: { lines: Mark[]; zones: ZoneMark[] };
@@ -431,6 +479,7 @@ export function buildFacts(input: FactsInput): Facts {
     earnings: { next: nextReport, sessionsAway: earningsSessions },
     analysts: input.analysts ? { ...input.analysts, consensusPct: pctOf(input.analysts.targetConsensus), highPct: pctOf(input.analysts.targetHigh), lowPct: pctOf(input.analysts.targetLow) } : null,
     news: input.news.slice(0, 5).map((n) => ({ date: day(n.publishedAt), title: n.title, publisher: n.publisher, summary: n.summary, url: n.url })),
+    social: socialFacts(input.social, input.askedAt),
     confluence,
     plans: roundedPlans,
     marks: { lines, zones },
