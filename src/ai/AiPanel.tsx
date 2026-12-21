@@ -11,6 +11,9 @@ import { useI18n } from '../i18n';
 import { useAi } from './AiProvider';
 import type { AiAlertsRun } from './AiProvider';
 import { Markdown } from './Markdown';
+import { SocialSection } from '../social/SocialSection';
+import { FeedbackBar } from './FeedbackBar';
+import { Learning } from './Learning';
 
 export interface AiPanelProps {
   /** The symbol on the chart: the question is about it. */
@@ -22,6 +25,7 @@ export function AiPanel({ symbol }: AiPanelProps) {
   const { open, setOpen, analysis, ask, stop, showMarks, setShowMarks, clear, aiAlerts } = useAi();
   const [question, setQuestion] = useState('');
   const [detail, setDetail] = useState<AiDetail>('full');
+  const [learning, setLearning] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const current = useRef<HTMLParagraphElement>(null);
 
@@ -75,6 +79,9 @@ export function AiPanel({ symbol }: AiPanelProps) {
       <header className="ai-panel-bar">
         <span className="ai-panel-title">{t('ai.title')}</span>
         <span className="ai-panel-symbol">{symbol}</span>
+        <button type="button" className={`link-button ai-learning-toggle${learning ? ' on' : ''}`} aria-pressed={learning} title={t('learn.open.title')} onClick={() => setLearning((v) => !v)}>
+          {t('learn.open')}
+        </button>
         <button type="button" className="icon-button" aria-label={t('ai.close')} title={t('ai.close')} onClick={() => setOpen(false)}>
           ×
         </button>
@@ -123,6 +130,8 @@ export function AiPanel({ symbol }: AiPanelProps) {
       </form>
 
       <div className="ai-answer" aria-live="polite" aria-busy={busy}>
+        {learning && <Learning onClose={() => setLearning(false)} />}
+        <SocialSection symbol={symbol} />
         {aiAlerts && <AiAlertsSection run={aiAlerts} />}
         {!analysis && !aiAlerts && <p className="ai-hint">{t('ai.hint')}</p>}
         {analysis && (
@@ -152,6 +161,12 @@ export function AiPanel({ symbol }: AiPanelProps) {
                   ? t('ai.check.flagged', { count: flagged.length, checked: analysis.check.checked })
                   : t('ai.check.ok', { checked: analysis.check.checked })}
               </p>
+            )}
+            {analysis.status === 'done' && analysis.analysisId && (
+              <FeedbackBar
+                key={analysis.analysisId}
+                target={{ kind: 'analysis', targetId: analysis.analysisId, symbol: analysis.symbol, question: analysis.question }}
+              />
             )}
           </>
         )}

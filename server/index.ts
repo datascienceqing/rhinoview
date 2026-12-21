@@ -34,6 +34,22 @@ import { registerAiRoutes } from './routes/ai';
 import { openAnalysesStore } from './ai/analyses';
 import type { AnalysesStore } from './ai/analyses';
 import type { WorkspaceStore } from './workspace';
+import { registerSocialRoutes } from './routes/social';
+import { SocialScanner } from './social/scan';
+import { openSocialCache } from './social/cache';
+import { RedditClient } from './social/reddit';
+import { openLessonsStore } from './social/lessons';
+import type { LessonsStore } from './social/lessons';
+import { registerLearningRoutes } from './routes/learning';
+import { feedbackStore } from './ai/feedback';
+import type { FeedbackStore, StoredFeedback } from './ai/feedback';
+import { openLearnedStore, withLearnedRules } from './ai/learned';
+import type { LearnedStore } from './ai/learned';
+import { outcomeStore } from './ai/outcomes';
+import type { OutcomeStore } from './ai/outcomes';
+import { openJsonFile } from './ai/jsonFile';
+import type { AiOutcome } from '@shared/types';
+import { loadSkill } from './ai/skills';
 import { dirname, join } from 'node:path';
 
 export interface BuildServerOptions {
@@ -65,6 +81,12 @@ export interface BuildServerOptions {
   /** Put skew from massive.com options. Null or omitted: the route answers "not configured". */
   putSkew?: PutSkewService | null;
   ai?: { client: ChatClient | null; dailyLimit: number; analyses?: AnalysesStore | null; thinking?: Partial<Record<SkillName, ThinkingLevel>> };
+  /** The social scan (docs/SOCIAL_SCAN_PLAN.md). Null or omitted: the routes answer "not configured". */
+  social?: SocialScanner | null;
+  /** The ticker lessons of the social scan. */
+  lessons?: LessonsStore | null;
+  /** AI learning (docs/AI_LEARNING_PLAN.md). Omitted: the learning routes answer "not configured". */
+  learning?: { feedback: FeedbackStore; outcomes: OutcomeStore; learned: LearnedStore; reviewDays: number } | null;
 }
 
 export function buildServer(opts: BuildServerOptions): FastifyInstance {
@@ -90,7 +112,7 @@ export function buildServer(opts: BuildServerOptions): FastifyInstance {
 
   app.get('/api/health', async () => ({ ok: true as const, data: { status: 'up' } }));
   const fundamentals = opts.fundamentals ?? UNAVAILABLE_FUNDAMENTALS;
-  registerApiRoutes(app, service, { fundamentalsAvailable: fundamentals.available, aiAvailable: Boolean(opts.ai?.client) });
+  registerApiRoutes(app, service, { fundamentalsAvailable: fundamentals.available, aiAvailable: Boolean(opts.ai?.client), socialAvailable: Boolean(opts.social) });
   // One quote cache for the watchlist and the alert checker: a symbol in both costs one call.
   const quotesCache = new QuotesCache();
   registerQuotesRoutes(app, { service, cache: quotesCache });
@@ -107,7 +129,14 @@ export function buildServer(opts: BuildServerOptions): FastifyInstance {
     alerts: opts.alerts ?? null,
     analyses: opts.ai?.analyses ?? null,
     thinking: opts.ai?.thinking ?? {},
+    social: opts.social ?? null,
+    learned: opts.learning?.learned ?? null,
+    outcomes: opts.learning?.outcomes ?? null,
   });
+  registerLearningRoutes(app, opts.learning
+    ? { ...opts.learning, client: opts.ai?.client ?? null, service, now: opts.now ?? (() => Math.floor(Date.now() / 1000)) }
+    : null);
+  registerSocialRoutes(app, { scanner: opts.social ?? null, lessons: opts.lessons ?? null });
   let scheduler: AlertScheduler | null = null;
   if (opts.alerts && opts.alertChecks) {
     const checker = new AlertScheduler({
@@ -143,6 +172,31 @@ export async function createServer(): Promise<FastifyInstance> {
   const alerts = await openAlertsStore(env.ALERTS_FILE);
   // The client exists before the server, so the log target comes later.
   let warn: (data: object, message: string) => void = () => undefined;
+  const now = () => Math.floor(Date.now() / 1000);
+  const deepseek = env.DEEPSEEK_API_KEY
+    ? new DeepSeekClient({
+        apiKey: env.DEEPSEEK_API_KEY, baseUrl: env.DEEPSEEK_BASE_URL, model: env.DEEPSEEK_MODEL,
+        onFailure: (f) => warn({ status: f.status, retried: f.retried, model: env.DEEPSEEK_MODEL, detail: redact(f.detail) }, 'deepseek request failed'),
+      })
+    : null;
+  const reddit = env.REDDIT_CLIENT_ID && env.REDDIT_CLIENT_SECRET
+    ? new RedditClient({ clientId: env.REDDIT_CLIENT_ID, clientSecret: env.REDDIT_CLIENT_SECRET, userAgent: env.REDDIT_USER_AGENT, fetch: (u, i) => fetch(u, i), now })
+    : null;
+  const lessons = await openLessonsStore(env.SOCIAL_LESSONS_FILE, { now });
+  const learning = {
+    feedback: feedbackStore(await openJsonFile<StoredFeedback[]>(join(env.AI_LEARNING_DIR, 'ai-feedback.json'), 1, [])),
+    outcomes: outcomeStore(await openJsonFile<AiOutcome[]>(join(env.AI_LEARNING_DIR, 'ai-outcomes.json'), 1, [])),
+    learned: await openLearnedStore(join(env.AI_LEARNING_DIR, 'skills')),
+    reviewDays: env.AI_REVIEW_DAYS,
+  };
+  const social = deepseek && (env.TWITTER_BEARER_TOKEN || reddit)
+    ? new SocialScanner({
+        xToken: env.TWITTER_BEARER_TOKEN ?? null, reddit, client: deepseek, fundamentals,
+        cache: await openSocialCache(env.SOCIAL_CACHE_FILE), lessons, fetch: (u, i) => fetch(u, i), now,
+        skill: async (name) => withLearnedRules(await loadSkill(name), learning.learned.active(name)),
+        dailyLimit: env.SOCIAL_DAILY_SCAN_LIMIT, warn: (d, m) => warn(d, m),
+      })
+    : null;
   const app = buildServer({ engine, provider: env.DATA_PROVIDER, faults: faultsFromEnv(), fundamentals,
     workspace,
     alerts,
@@ -156,16 +210,14 @@ export async function createServer(): Promise<FastifyInstance> {
       : null,
     alertChecks: { budgetPerMinute: env.DATA_PROVIDER === 'synthetic' ? null : env.ALERT_CALL_BUDGET },
     ai: {
-      client: env.DEEPSEEK_API_KEY
-        ? new DeepSeekClient({
-            apiKey: env.DEEPSEEK_API_KEY, baseUrl: env.DEEPSEEK_BASE_URL, model: env.DEEPSEEK_MODEL,
-            onFailure: (f) => warn({ status: f.status, retried: f.retried, model: env.DEEPSEEK_MODEL, detail: redact(f.detail) }, 'deepseek request failed'),
-          })
-        : null,
+      client: deepseek,
       dailyLimit: env.AI_DAILY_CALL_LIMIT,
       analyses: await openAnalysesStore(env.AI_ANALYSES_FILE),
       thinking: { 'trade-check': env.DEEPSEEK_THINKING, 'alert-explain': env.DEEPSEEK_THINKING_EXPLAIN },
     },
+    social,
+    lessons,
+    learning,
   });
   warn = (data, message) => app.log.warn(data, message);
   return app;

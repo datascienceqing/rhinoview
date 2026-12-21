@@ -393,6 +393,8 @@ export interface Capabilities {
   fundamentals: boolean;
   /** Whether the AI endpoints are served (a DeepSeek key is configured). When false, the UI hides every AI item. */
   ai: boolean;
+  /** Whether the social scan is served (DeepSeek, and an X or Reddit key). When false, the UI hides it. */
+  social: boolean;
 }
 
 // ───────────────────────────── Batch quotes ─────────────────────────────
@@ -1003,7 +1005,7 @@ export interface AiNumberCheck {
  * A failure before the stream starts is a normal JSON envelope with its HTTP status.
  */
 export type AiAnalyzeEvent =
-  | { type: 'facts'; symbol: string; facts: Record<string, unknown>; marks: AiMarks }
+  | { type: 'facts'; symbol: string; facts: Record<string, unknown>; marks: AiMarks; analysisId?: string }
   | { type: 'delta'; text: string }
   | { type: 'done'; text: string; check: AiNumberCheck }
   | { type: 'error'; error: ApiError };
@@ -1075,4 +1077,218 @@ export interface PutSkewResponse {
   to: string;
   /** Ascending by date; only days with a value. */
   points: PutSkewPoint[];
+}
+
+// ───────────────────────────── Social scan ─────────────────────────────
+// docs/SOCIAL_SCAN_PLAN.md. The server finds and filters the posts; the model sorts them into
+// catalysts and risks. Every link comes from the server's own list, never from the model.
+
+/** A scan is fresh for this long. A fresh scan is served from the cache and costs nothing. */
+export const SOCIAL_SCAN_TTL_SECONDS = 6 * 3600;
+
+export type SocialSource = 'x' | 'reddit';
+
+/** One post that supports a note. */
+export interface SocialLink {
+  source: SocialSource;
+  url: string;
+  /** `@user` on X, `r/sub` on Reddit. */
+  label: string;
+}
+
+export interface SocialNote {
+  kind: 'catalyst' | 'risk';
+  /** YYYY-MM-DD, the date of the event or of the newest supporting post. */
+  date: string;
+  /** One short line, at most 20 words. A claim from posts, not a checked fact. */
+  claim: string;
+  /** 1–3 posts, from the server's list. */
+  links: SocialLink[];
+}
+
+/**
+ * What one source gave. `off`: no key. `failed`: the request failed (the scan goes on). The
+ * server counts these; the model does not.
+ */
+export interface SocialSourceInfo {
+  status: 'ok' | 'off' | 'failed';
+  /** Posts that the API returned. */
+  fetched: number;
+  /** Real posts after the filters, sent to the model. */
+  kept: number;
+  /** Posts that do not name the ticker or the company. */
+  offTopic: number;
+  /** Bot and promo posts that the filters removed: crypto spam, cashtag baskets, template copies. */
+  spam: number;
+  /** Posts that looked like instructions to a model, removed before the model (the injection buffer). */
+  injection: number;
+  /** The search window in days. */
+  days: number;
+  /** X: distinct authors of the kept posts. */
+  accounts?: number;
+  /** Reddit: the subreddits of the kept posts, most posts first, at most 5. */
+  subreddits?: { name: string; posts: number }[];
+}
+
+export interface SocialScan {
+  symbol: string;
+  /** The company name that the queries used, or null (ticker only). */
+  company: string | null;
+  scannedAt: UnixSeconds;
+  sources: Record<SocialSource, SocialSourceInfo>;
+  /** One short comment on the sources: what the real posts are about, and the noise. */
+  signalQuality: string;
+  /** The one point that matters most, or null. */
+  strongest: string | null;
+  /** One line each. Null when the posts give no case. */
+  bottomLine: { bull: string | null; bear: string | null };
+  /** Newest first. */
+  notes: SocialNote[];
+  /** Notes that the server dropped: no known post, or a claim that is not plain text. */
+  dropped: number;
+  /** New search lessons that this scan saved (docs/SOCIAL_SCAN_PLAN.md, section 11). */
+  lessonsAdded?: number;
+}
+
+/** `POST /api/social/scan` body. */
+export interface SocialScanRequest {
+  symbol: string;
+  /** Scan again even when the cached scan is fresh. Default false. */
+  refresh?: boolean;
+}
+
+/** `POST /api/social/scan`. */
+export interface SocialScanResponse {
+  scan: SocialScan;
+  /** True when the scan came from the cache. */
+  cached: boolean;
+}
+
+/**
+ * A search lesson for one ticker (docs/SOCIAL_SCAN_PLAN.md, section 11). `hermes` lessons come
+ * from the user's Hermes skills and are in git. `learned` lessons come from the model after a
+ * search, are checked by the server, expire after 90 days, and can be deleted.
+ */
+export interface SocialLesson {
+  id: string;
+  text: string;
+  /** Extra search queries (at most 2). Each names the ticker or the company. */
+  queries: string[];
+  source: 'hermes' | 'learned';
+  /** Unix seconds. 0 for a `hermes` lesson. */
+  createdAt: UnixSeconds;
+}
+
+/** `GET /api/social/lessons?symbol=` */
+export interface SocialLessonsResponse {
+  symbol: string;
+  lessons: SocialLesson[];
+}
+
+// ───────────────────────────── AI learning ─────────────────────────────
+// docs/AI_LEARNING_PLAN.md: feedback, the outcome check of the plans, and learned skill rules
+// that the user approves. Everything is local data in the gitignored data folder.
+
+/** The skills that the review can change. */
+export type ReviewableSkill = 'trade-check' | 'social-scan';
+export const REVIEWABLE_SKILLS: readonly ReviewableSkill[] = ['trade-check', 'social-scan'];
+
+export const MAX_FEEDBACK_COMMENT = 500;
+
+/**
+ * `POST /api/ai/feedback`. `targetId` is the `analysisId` of an analysis, or
+ * `<SYMBOL>@<scannedAt>` for a social search. A second rating of one target replaces the first.
+ */
+export interface AiFeedbackRequest {
+  kind: 'analysis' | 'social';
+  targetId: string;
+  symbol: string;
+  rating: 'up' | 'down';
+  comment?: string;
+  /** The question of an analysis: the user's own words, for the review. */
+  question?: string;
+}
+
+/** The result of one featured plan, checked on the daily bars after the analysis. */
+export type AiOutcomeStatus = 'open' | 'not-entered' | 't1' | 'stop' | 'timeout';
+
+export interface AiOutcome {
+  analysisId: string;
+  symbol: string;
+  createdAt: UnixSeconds;
+  side: 'long' | 'short';
+  /** `market`, `retest`, or `continuation`. */
+  plan: string;
+  entryType: 'market' | 'limit' | 'stop';
+  entry: number;
+  stop: number;
+  t1: number;
+  /** R:R to T1. */
+  rrT1: number;
+  status: AiOutcomeStatus;
+  /** YYYY-MM-DD of the bar that decided the status, or null. */
+  resolvedOn: string | null;
+}
+
+export interface AiOutcomeSummary {
+  total: number;
+  t1: number;
+  stop: number;
+  notEntered: number;
+  timeout: number;
+  open: number;
+  /** t1 / (t1 + stop), or null with no resolved plan. */
+  hitRate: number | null;
+  /** Mean R of the resolved plans (T1 = +rrT1, stop = −1), or null. */
+  avgR: number | null;
+}
+
+/** `GET /api/ai/outcomes` */
+export interface AiOutcomesResponse {
+  summary: AiOutcomeSummary;
+  /** Newest first, at most 20. */
+  recent: AiOutcome[];
+}
+
+export interface LearnedVersionInfo {
+  version: number;
+  createdAt: UnixSeconds;
+  /** The version of the base skill (in git) that the review saw. */
+  baseVersion: string;
+  summary: string;
+  rules: string[];
+}
+
+export interface SkillProposal {
+  createdAt: UnixSeconds;
+  baseVersion: string;
+  /** What the review found, in a few sentences. */
+  summary: string;
+  /** The complete new list of learned rules. */
+  rules: string[];
+  /** `manual` from the Review button, `auto` from the weekly check. */
+  trigger: 'manual' | 'auto';
+}
+
+export interface SkillLearningState {
+  name: ReviewableSkill;
+  /** The version of the base skill in git now. */
+  baseVersion: string;
+  /** The active learned version, or 0 for the base skill only. */
+  active: number;
+  /** The rules of the active version (empty for 0). */
+  rules: string[];
+  proposal: SkillProposal | null;
+  /** Oldest first. */
+  versions: LearnedVersionInfo[];
+  /** Feedback items for this skill since the last review. */
+  newFeedback: number;
+  lastReviewAt: UnixSeconds | null;
+}
+
+/** `GET /api/ai/skills` */
+export interface AiSkillsResponse {
+  skills: SkillLearningState[];
+  /** The weekly review interval in days, 0 when off. */
+  reviewDays: number;
 }

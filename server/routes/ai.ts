@@ -27,6 +27,13 @@ import { loadSkill } from '../ai/skills';
 import type { SkillName } from '../ai/skills';
 import { ApiFailure, MESSAGES, mapEngineError } from '../provider/errors';
 import { respond, sendFailure } from './envelope';
+import { DailyCounter } from './dailyCounter';
+import { withLearnedRules } from '../ai/learned';
+import type { LearnedStore } from '../ai/learned';
+import { outcomesOf } from '../ai/outcomes';
+import type { OutcomeStore } from '../ai/outcomes';
+
+export { DailyCounter } from './dailyCounter';
 
 export interface AiRouteDeps extends LoadDeps {
   /** Null when no DeepSeek key is configured: the endpoint answers "not available". */
@@ -37,6 +44,9 @@ export interface AiRouteDeps extends LoadDeps {
   analyses: AnalysesStore | null;
   /** Thinking effort for each skill. A skill that is not here uses the default of the client. */
   thinking?: Partial<Record<SkillName, ThinkingLevel>>;
+  /** The learned rules of the skills, and the outcome store of the plans (docs/AI_LEARNING_PLAN.md). */
+  learned?: LearnedStore | null;
+  outcomes?: OutcomeStore | null;
 }
 
 /** The question saved with the facts of an AI alerts request. It has no direction, so both sides are planned. */
@@ -70,26 +80,6 @@ export function historyMessages(history: readonly { question: string; answer: st
   ]);
 }
 
-/** Calls a day, counted per New York day. In memory: a restart starts the count again. */
-export class DailyCounter {
-  private day = '';
-  private count = 0;
-
-  constructor(private readonly limit: number, private readonly now: () => number) {}
-
-  /** Counts one call. False when the limit is reached. */
-  take(): boolean {
-    const today = new Date(this.now() * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-    if (today !== this.day) {
-      this.day = today;
-      this.count = 0;
-    }
-    if (this.count >= this.limit) return false;
-    this.count++;
-    return true;
-  }
-}
-
 /** News for the model: without the URL, which costs tokens and is never quoted. */
 const newsForModel = <N extends { url: string | null }>(news: readonly N[]) => news.map(({ url: _url, ...n }) => n);
 
@@ -113,11 +103,14 @@ async function streamAnswer(
   client: ChatClient,
   skillName: SkillName,
   input: unknown,
-  facts: { symbol: string; facts: Record<string, unknown>; marks: AiMarks },
+  facts: { symbol: string; facts: Record<string, unknown>; marks: AiMarks; analysisId?: string },
   thinking: ThinkingLevel | undefined,
   earlier: readonly ChatMessage[] = [],
+  learned: LearnedStore | null = null,
 ): Promise<void> {
-  const skill = await loadSkill(skillName);
+  const base = await loadSkill(skillName);
+  // Only the reviewable skills get learned rules (the user approved each version).
+  const skill = learned && (skillName === 'trade-check' || skillName === 'social-scan') ? withLearnedRules(base, learned.active(skillName)) : base;
   // From here on the reply is a stream; failures become an `error` event.
   reply.hijack();
   reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
@@ -176,9 +169,13 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiRouteDeps): void 
       return sendFailure(reply, new ApiFailure('RATE_LIMITED', 'The daily limit of AI requests is reached. Try again tomorrow.'));
     }
     const { marks, ...rest } = facts;
+    const analysisId = randomUUID();
+    // The featured plans, for the outcome check. A failed write must not stop the answer.
+    await deps.outcomes?.add(outcomesOf(facts, analysisId, deps.now())).catch((err: unknown) => req.log.warn({ cause: redact(String(err)) }, 'outcome save failed'));
     await streamAnswer(
       req, reply, client, 'trade-check', { question, detail, facts: factsForModel(rest) },
-      { symbol: facts.symbol, facts: rest as unknown as Record<string, unknown>, marks }, deps.thinking?.['trade-check'], historyMessages(history),
+      { symbol: facts.symbol, facts: rest as unknown as Record<string, unknown>, marks, analysisId }, deps.thinking?.['trade-check'], historyMessages(history),
+      deps.learned ?? null,
     );
   });
 

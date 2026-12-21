@@ -5,7 +5,7 @@
  *
  * `DATA_PROVIDER` selects where market data comes from. `synthetic` is the default
  * and needs no credentials; `massive` requires a key and is not implemented yet.
- * This is the only place the API keys are read (market data, fundamentals, and DeepSeek). It must never be logged, echoed in an
+ * This is the only place the API keys are read (market data, fundamentals, DeepSeek, X, and Reddit). It must never be logged, echoed in an
  * error message, returned in a response body, or interpolated into a URL that could
  * reach a log line.
  */
@@ -46,6 +46,29 @@ const schema = z
     AI_DAILY_CALL_LIMIT: z.coerce.number().int().min(1).max(10_000).default(50),
     /** Where the facts behind the AI alerts are saved, for their explanation. Gitignored. */
     AI_ANALYSES_FILE: optional(z.string().min(1).default('data/ai-analyses.json')),
+
+    /**
+     * The social scan (docs/SOCIAL_SCAN_PLAN.md). It needs DEEPSEEK_API_KEY, and X or Reddit.
+     * X: an API v2 bearer token. Reddit: a script app (client credentials).
+     */
+    TWITTER_BEARER_TOKEN: optional(z.string().min(1).optional()),
+    REDDIT_CLIENT_ID: optional(z.string().min(1).optional()),
+    REDDIT_CLIENT_SECRET: optional(z.string().min(1).optional()),
+    REDDIT_USER_AGENT: optional(z.string().min(1).default('RhinoView/1.0')),
+    /** Scans that reach X, Reddit, or DeepSeek, per New York day. Cache hits do not count. */
+    SOCIAL_DAILY_SCAN_LIMIT: z.coerce.number().int().min(1).max(1_000).default(20),
+    /** The newest scan of each symbol. Gitignored. */
+    SOCIAL_CACHE_FILE: optional(z.string().min(1).default('data/social-cache.json')),
+    /** Learned search lessons for each ticker. Gitignored. */
+    SOCIAL_LESSONS_FILE: optional(z.string().min(1).default('data/social-lessons.json')),
+
+    /**
+     * AI learning (docs/AI_LEARNING_PLAN.md): feedback, plan outcomes, and learned skill rules.
+     * A gitignored folder, so approved rules never change the worktree.
+     */
+    AI_LEARNING_DIR: optional(z.string().min(1).default('data')),
+    /** Days between the weekly skill reviews; 0 turns them off. A review only proposes. */
+    AI_REVIEW_DAYS: z.coerce.number().int().min(0).max(90).default(7),
 
     /** Where the workspace (named layouts and watchlists) is saved. Gitignored. */
     WORKSPACE_FILE: optional(z.string().min(1).default('data/workspace.json')),
@@ -105,7 +128,7 @@ export const env = parsed.data;
  */
 export function redact(text: string): string {
   let out = text;
-  for (const key of [env.MASSIVE_API_KEY, env.FMP_API_KEY, env.DEEPSEEK_API_KEY]) {
+  for (const key of [env.MASSIVE_API_KEY, env.FMP_API_KEY, env.DEEPSEEK_API_KEY, env.TWITTER_BEARER_TOKEN, env.REDDIT_CLIENT_SECRET]) {
     if (key) out = out.split(key).join('[REDACTED]');
   }
   return out;
