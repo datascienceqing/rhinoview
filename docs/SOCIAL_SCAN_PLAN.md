@@ -68,6 +68,22 @@ No database. The result is kept in one JSON file.
   date range, so the server filters by the post date. The month window alone missed the
   second month of the Hermes search.
 
+### News (`server/social/news.ts`, FMP)
+
+- Source: the FMP `/news/stock` articles of the symbol, read through the fundamentals
+  provider. The window is the same 60 days.
+- Each article is a `RawPost` with `source: 'news'`, label `News: <publisher>`, the article
+  link, and the title and summary (at most 300 characters).
+- Law-firm notices (shareholder-rights and class-action alerts) are removed.
+- No relevance test: the feed is already for the symbol. Spam and template filters still apply.
+
+### Analyst ratings (`server/social/analyst.ts`, FMP)
+
+- Source: FMP `/grades` for the symbol, one call. The window is the same 60 days.
+- Only rating changes are kept: upgrades, downgrades, and initiations. Each item has
+  `source: 'analyst'`, label `Rating: <firm>`, and no link (`url: null`).
+- The item date is the rating date at noon UTC, so the New York date does not move back a day.
+
 ### Company name
 
 From the FMP profile (`getOverview`). The server removes the legal suffix ("Inc.",
@@ -84,6 +100,10 @@ From the FMP profile (`getOverview`). The server removes the legal suffix ("Inc.
   earlier post (the follower-farm pattern).
 - **Order:** X by `likes + retweets`, Reddit by `score + comments`. Keep the top 60 X posts
   and the top 20 Reddit posts.
+- **Recency share:** one third of each cap goes to the newest posts. The rest go in engagement
+  order (`selectPosts`). Without this, a high-volume window dropped the newest posts, such as
+  the 12/24 recall.
+- **Caps for news and ratings:** 15 news articles and 15 rating changes.
 - **Filing bots:** a post from `r/SECWatch` or `r/MarketVibe` is marked `filing`. The skill
   treats it as filing data, not as crowd opinion.
 

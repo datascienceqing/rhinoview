@@ -14,12 +14,14 @@ const scan = (over: Partial<SocialScan> = {}): SocialScan => ({
   sources: {
     x: { status: 'ok', fetched: 100, kept: 30, offTopic: 18, spam: 52, injection: 0, days: 14, accounts: 24 },
     reddit: { status: 'ok', fetched: 60, kept: 4, offTopic: 50, spam: 6, injection: 0, days: 365, subreddits: [{ name: 'stocks', posts: 3 }, { name: 'wallstreetbets', posts: 1 }] },
+    news: { status: 'ok', fetched: 12, kept: 6, offTopic: 2, spam: 4, injection: 0, days: 60 },
+    analyst: { status: 'ok', fetched: 300, kept: 2, offTopic: 0, spam: 0, injection: 0, days: 60 },
   },
   notes: [
-    { kind: 'catalyst', date: '2026-12-10', claim: 'Services revenue up 14%.', links: [{ source: 'x', url: 'https://x.com/a/status/1', label: '@a' }] },
+    { kind: 'catalyst', date: '2026-12-10', claim: 'Services revenue up 14%.', links: [{ source: 'x', url: 'https://x.com/a/status/1', label: '@a', date: '2026-12-10' }] },
     {
       kind: 'risk', date: '2026-12-08', claim: 'Lawsuit filed over app store fees.',
-      links: [{ source: 'reddit', url: 'https://www.reddit.com/r/stocks/comments/p', label: 'r/stocks' }, { source: 'reddit', url: 'https://www.reddit.com/r/stocks/comments/q', label: 'r/stocks' }],
+      links: [{ source: 'reddit', url: 'https://www.reddit.com/r/stocks/comments/p', label: 'r/stocks', date: '2026-12-08' }, { source: 'reddit', url: 'https://www.reddit.com/r/stocks/comments/q', label: 'r/stocks', date: '2026-12-08' }],
     },
   ],
   ...over,

@@ -64,6 +64,10 @@ export function socialCoverage(scan: SocialScan): string {
     const subs = (r.subreddits ?? []).map((s) => `r/${s.name} ${s.posts}`).join(', ');
     parts.push(`Reddit: ${r.kept} real posts${subs ? ` (${subs})` : ''}, ${r.spam} spam removed${r.injection ? `, ${r.injection} injection-like removed` : ''}, ${r.days} days`);
   } else parts.push(`Reddit: ${r.status}`);
+  const n = scan.sources.news;
+  if (n?.status === 'ok') parts.push(`News (FMP): ${n.kept} articles, ${n.days} days`);
+  const a = scan.sources.analyst;
+  if (a?.status === 'ok') parts.push(`Analyst ratings (FMP): ${a.kept} upgrades, downgrades or initiations, ${a.days} days`);
   return parts.join('; ');
 }
 

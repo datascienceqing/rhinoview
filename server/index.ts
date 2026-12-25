@@ -36,6 +36,7 @@ import type { AnalysesStore } from './ai/analyses';
 import type { WorkspaceStore } from './workspace';
 import { registerSocialRoutes } from './routes/social';
 import { SocialScanner } from './social/scan';
+import { FmpClient } from './market/fmp/client';
 import { openSocialCache } from './social/cache';
 import { RedditClient } from './social/reddit';
 import { openLessonsStore } from './social/lessons';
@@ -192,6 +193,8 @@ export async function createServer(): Promise<FastifyInstance> {
   const social = deepseek && (env.TWITTER_BEARER_TOKEN || reddit)
     ? new SocialScanner({
         xToken: env.TWITTER_BEARER_TOKEN ?? null, reddit, client: deepseek, fundamentals,
+        // FMP's analyst rating history. Without a key the analyst items are off; news still comes from fundamentals.
+        grades: env.FMP_API_KEY ? new FmpClient({ apiKey: env.FMP_API_KEY }) : null,
         cache: await openSocialCache(env.SOCIAL_CACHE_FILE), lessons, fetch: (u, i) => fetch(u, i), now,
         skill: async (name) => withLearnedRules(await loadSkill(name), learning.learned.active(name)),
         dailyLimit: env.SOCIAL_DAILY_SCAN_LIMIT, warn: (d, m) => warn(d, m),

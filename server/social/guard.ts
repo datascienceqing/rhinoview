@@ -10,6 +10,7 @@
  *
  * Pure. The patterns are deliberately broad: a lost post costs little, a planted one costs more.
  */
+import type { SocialSource } from '@shared/types';
 
 /** Zero-width, bidi-control, and Unicode tag characters: they hide text from a human reader. */
 const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|\uDB40[\uDC00-\uDC7F]/g;
@@ -54,7 +55,7 @@ export function isSafeLine(text: string): boolean {
   return !LINK.test(t) && !MARKUP.test(t) && !looksLikeInjection(t);
 }
 
-/** The only hosts a link in the UI can point to. The server builds the links from its own list. */
+/** The only hosts a social post link in the UI can point to. The server builds the links from its own list. */
 export function isAllowedPostUrl(url: string): boolean {
   try {
     const u = new URL(url);
@@ -62,4 +63,21 @@ export function isAllowedPostUrl(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * A link for a note. A post goes to its own host. A news article can link to any https site,
+ * because the provider chooses the publisher. An analyst rating has no link.
+ */
+export function isAllowedItemUrl(source: SocialSource, url: string | null): boolean {
+  if (source === 'analyst') return url === null;
+  if (source === 'news') {
+    if (url === null) return true;
+    try {
+      return new URL(url).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+  return url !== null && isAllowedPostUrl(url);
 }
