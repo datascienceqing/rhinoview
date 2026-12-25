@@ -670,6 +670,10 @@ export const en = {
     `X: ${p.kept} real ${plural(p.kept, 'post', 'posts')} from ${p.accounts} ${plural(p.accounts, 'account', 'accounts')} (${p.fetched} fetched, ${p.spam} bot or promo removed), ${p.days} days`,
   'social.sourceReddit': (p: { kept: number; fetched: number; spam: number; days: number }) =>
     `Reddit: ${p.kept} real ${plural(p.kept, 'post', 'posts')} (${p.fetched} fetched, ${p.spam} spam removed), ${p.days} days`,
+  'social.sourceNews': (p: { kept: number; fetched: number; days: number }) =>
+    `News (FMP): ${p.kept} reported ${plural(p.kept, 'article', 'articles')} (${p.fetched} in the window), ${p.days} days`,
+  'social.sourceAnalyst': (p: { kept: number; fetched: number; days: number }) =>
+    `Analyst ratings (FMP): ${p.kept} upgrades, downgrades or initiations (${p.fetched} rows checked), ${p.days} days`,
   'social.injection': (p: { count: number }) => `${p.count} injection-like ${plural(p.count, 'post', 'posts')} removed`,
   'social.bottomLine': 'Bottom line',
   'social.bull': 'Bull',

@@ -33,16 +33,17 @@ export function SocialSection({ symbol }: { symbol: string }) {
   );
 }
 
-function SourceLine({ name, info }: { name: 'X' | 'Reddit'; info: SocialSourceInfo }) {
+function SourceLine({ name, info }: { name: 'X' | 'Reddit' | 'News (FMP)' | 'Analyst ratings (FMP)'; info: SocialSourceInfo }) {
   const { t } = useI18n();
   if (info.status === 'off') return <li className="social-src">{t('social.sourceOff', { name })}</li>;
   if (info.status === 'failed') return <li className="social-src warn">{t('social.sourceFailed', { name })}</li>;
   const subs = (info.subreddits ?? []).map((s) => `r/${s.name} ${s.posts}`).join(', ');
   return (
     <li className="social-src">
-      {name === 'X'
-        ? t('social.sourceX', { kept: info.kept, accounts: info.accounts ?? 0, fetched: info.fetched, spam: info.spam, days: info.days })
-        : t('social.sourceReddit', { kept: info.kept, fetched: info.fetched, spam: info.spam, days: info.days })}
+      {name === 'X' && t('social.sourceX', { kept: info.kept, accounts: info.accounts ?? 0, fetched: info.fetched, spam: info.spam, days: info.days })}
+      {name === 'Reddit' && t('social.sourceReddit', { kept: info.kept, fetched: info.fetched, spam: info.spam, days: info.days })}
+      {name === 'News (FMP)' && t('social.sourceNews', { kept: info.kept, fetched: info.fetched, days: info.days })}
+      {name === 'Analyst ratings (FMP)' && t('social.sourceAnalyst', { kept: info.kept, fetched: info.fetched, days: info.days })}
       {subs && <span className="social-subs"> · {subs}</span>}
       {info.injection > 0 && <span className="social-injection"> · {t('social.injection', { count: info.injection })}</span>}
     </li>
@@ -61,6 +62,8 @@ function ScanView({ scan }: { scan: SocialScan }) {
       <ul className="social-sources">
         <SourceLine name="X" info={scan.sources.x} />
         <SourceLine name="Reddit" info={scan.sources.reddit} />
+        <SourceLine name="News (FMP)" info={scan.sources.news} />
+        <SourceLine name="Analyst ratings (FMP)" info={scan.sources.analyst} />
       </ul>
       {scan.signalQuality && <p className="social-quality">{scan.signalQuality}</p>}
       {scan.strongest && (
@@ -112,11 +115,18 @@ function NoteList({ title, kind, notes }: { title: string; kind: SocialNote['kin
           return (
             <li key={`${n.date}-${i}`}>
               <span className="social-date">{n.date.slice(5)}</span> {n.claim}{' '}
-              {n.links.map((l, j) => (
-                <a key={l.url} className="social-link" href={l.url} target="_blank" rel="noopener noreferrer">
-                  {labels[j]}
-                </a>
-              ))}
+              {n.links.map((l, j) =>
+                // An analyst rating has no link: its firm and date are shown as text.
+                l.url ? (
+                  <a key={`${l.label}-${j}`} className="social-link" href={l.url} target="_blank" rel="noopener noreferrer">
+                    {labels[j]}
+                  </a>
+                ) : (
+                  <span key={`${l.label}-${j}`} className="social-link social-text">
+                    {labels[j]} · {l.date.slice(5)}
+                  </span>
+                ),
+              )}
             </li>
           );
         })}

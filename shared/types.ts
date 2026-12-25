@@ -1086,14 +1086,21 @@ export interface PutSkewResponse {
 /** A scan is fresh for this long. A fresh scan is served from the cache and costs nothing. */
 export const SOCIAL_SCAN_TTL_SECONDS = 6 * 3600;
 
-export type SocialSource = 'x' | 'reddit';
+/**
+ * `x` and `reddit` are social posts. `news` (FMP news articles) and `analyst` (FMP upgrades,
+ * downgrades and initiations) are reported items, not crowd opinion. The panel labels them apart.
+ */
+export type SocialSource = 'x' | 'reddit' | 'news' | 'analyst';
 
-/** One post that supports a note. */
+/** One item that supports a note. */
 export interface SocialLink {
   source: SocialSource;
-  url: string;
-  /** `@user` on X, `r/sub` on Reddit. */
+  /** An https link. Null for an analyst rating: the provider gives no link for it. */
+  url: string | null;
+  /** `@user` on X, `r/sub` on Reddit, `News: <publisher>` and `Rating: <firm>`. */
   label: string;
+  /** YYYY-MM-DD, the date of the item. */
+  date: string;
 }
 
 export interface SocialNote {
