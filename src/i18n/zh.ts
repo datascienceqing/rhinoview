@@ -661,6 +661,10 @@ export const zh: typeof en = {
     `X：${p.accounts} 个账号的 ${p.kept} 条真实帖子（共 ${p.fetched} 条，移除机器人或推广 ${p.spam} 条），${p.days} 天`,
   'social.sourceReddit': (p: { kept: number; fetched: number; spam: number; days: number }) =>
     `Reddit：${p.kept} 条真实帖子（共 ${p.fetched} 条，移除垃圾 ${p.spam} 条），${p.days} 天`,
+  'social.sourceNews': (p: { kept: number; fetched: number; days: number }) =>
+    `新闻（FMP）：${p.kept} 篇报道（窗口内 ${p.fetched} 篇），${p.days} 天`,
+  'social.sourceAnalyst': (p: { kept: number; fetched: number; days: number }) =>
+    `分析师评级（FMP）：${p.kept} 次上调、下调或首次覆盖（核对 ${p.fetched} 行），${p.days} 天`,
   'social.injection': (p: { count: number }) => `移除疑似注入帖子 ${p.count} 条`,
   'social.bottomLine': '结论',
   'social.bull': '看多',

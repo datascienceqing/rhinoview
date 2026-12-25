@@ -28,8 +28,8 @@ const client: ChatClient = {
 const cachedScan: SocialScan = {
   symbol: 'AAPL', company: 'Apple', scannedAt: NOW - 3600, signalQuality: 'X is earnings chatter.', strongest: 'Services grew.', dropped: 0,
   bottomLine: { bull: 'Services growth.', bear: null },
-  sources: { x: { status: 'ok', fetched: 10, kept: 3, offTopic: 5, spam: 2, injection: 0, days: 14, accounts: 3 }, reddit: { status: 'off', fetched: 0, kept: 0, offTopic: 0, spam: 0, injection: 0, days: 0 } },
-  notes: [{ kind: 'catalyst', date: '2026-10-15', claim: 'Services grew.', links: [{ source: 'x', url: 'https://x.com/a/status/1', label: '@a' }] }],
+  sources: { x: { status: 'ok', fetched: 10, kept: 3, offTopic: 5, spam: 2, injection: 0, days: 14, accounts: 3 }, reddit: { status: 'off', fetched: 0, kept: 0, offTopic: 0, spam: 0, injection: 0, days: 0 }, news: { status: 'off', fetched: 0, kept: 0, offTopic: 0, spam: 0, injection: 0, days: 0 }, analyst: { status: 'off', fetched: 0, kept: 0, offTopic: 0, spam: 0, injection: 0, days: 0 } },
+  notes: [{ kind: 'catalyst', date: '2026-10-15', claim: 'Services grew.', links: [{ source: 'x', url: 'https://x.com/a/status/1', label: '@a', date: '2026-10-15' }] }],
 };
 
 function server(withSocial: boolean) {
