@@ -27,5 +27,6 @@ export const SEED_LESSONS: Readonly<Record<string, readonly SeedLesson[]>> = {
   IVZ: [{ text: 'IVZ also matches Invictus Energy (Australia): check that posts are about Invesco.', queries: ['Invesco stock'] }],
   TFC: [{ text: 'X is 80-95% bot spam for this ticker: lean on Reddit and news.', queries: [] }],
   TER: [{ text: 'X is 80-95% bot spam for this ticker: lean on Reddit and news.', queries: [] }],
+  ABT: [{ text: '"Abbott" alone is mostly Texas Governor Greg Abbott on Reddit. Search the full company name and the product names. Exact Sciences (the debt) and Libre (the growth engine) carry the risk and catalyst posts.', queries: ['Abbott Laboratories Libre', 'Abbott Laboratories Exact Sciences'] }],
   DELL: [{ text: 'The newest X posts are almost all promo bots. Organic retail discussion is very thin.', queries: [] }],
 };

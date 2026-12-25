@@ -14,11 +14,10 @@ import { DailyCounter } from '../routes/dailyCounter';
 import { ApiFailure } from '../provider/errors';
 import type { FundamentalsProvider } from '../fundamentals/types';
 import type { SocialCache } from './cache';
-import { MAX_REDDIT_POSTS, MAX_X_POSTS, MIN_REDDIT_POSTS, accountCount, companyStem, filterPosts, isFilingPost, subredditCounts } from './filter';
+import { MAX_REDDIT_POSTS, MAX_X_POSTS, SOCIAL_WINDOW_DAYS, accountCount, companyStem, filterPosts, isFilingPost, subredditCounts } from './filter';
 import type { RawPost } from './filter';
-import { REDDIT_WINDOW_DAYS } from './reddit';
-import type { RedditClient, RedditWindow } from './reddit';
-import { X_DAYS, searchX } from './x';
+import type { RedditClient } from './reddit';
+import { searchX } from './x';
 import type { SocialFetch } from './x';
 import { isAllowedPostUrl, isSafeLine } from './guard';
 import { MAX_LESSON_QUERIES, checkLesson, isSafeQuery } from './lessons';
@@ -141,6 +140,7 @@ export function modelInput(symbol: string, company: string | null, now: number, 
 
 const OFF: SocialSourceInfo = { status: 'off', fetched: 0, kept: 0, offTopic: 0, spam: 0, injection: 0, days: 0 };
 const failed = (days: number): SocialSourceInfo => ({ status: 'failed', fetched: 0, kept: 0, offTopic: 0, spam: 0, injection: 0, days });
+const SOCIAL_WINDOW_SECONDS = SOCIAL_WINDOW_DAYS * 86_400;
 
 /** A model line: trimmed, one line, cut to `max`; null when empty or not safe (the injection buffer). */
 function line(text: string | null | undefined, max = MAX_LINE): string | null {
@@ -190,36 +190,35 @@ export class SocialScanner {
   private async searchXSource(symbol: string, company: string | null, extra: readonly string[]): Promise<{ info: SocialSourceInfo; posts: RawPost[] }> {
     if (!this.d.xToken) return { info: OFF, posts: [] };
     try {
-      const raw = await searchX(symbol, company, { token: this.d.xToken, fetch: this.d.fetch, now: this.d.now(), extra });
-      const { kept, fetched, offTopic, spam, injection } = filterPosts(raw, symbol, company, MAX_X_POSTS);
-      return { info: { status: 'ok', fetched, kept: kept.length, offTopic, spam, injection, days: X_DAYS, accounts: accountCount(kept) }, posts: kept };
+      const r = await searchX(symbol, company, { token: this.d.xToken, fetch: this.d.fetch, now: this.d.now(), extra });
+      const { kept, fetched, offTopic, spam, injection } = filterPosts(r.posts, symbol, company, MAX_X_POSTS);
+      return { info: { status: 'ok', fetched, kept: kept.length, offTopic, spam, injection, days: r.days, accounts: accountCount(kept) }, posts: kept };
     } catch (err) {
       this.d.warn?.({ source: 'x', status: (err as { status?: number }).status ?? 0 }, 'social source failed');
-      return { info: failed(X_DAYS), posts: [] };
+      return { info: failed(SOCIAL_WINDOW_DAYS), posts: [] };
     }
   }
 
+  /**
+   * One Reddit search over the year window, then the posts of the last `SOCIAL_WINDOW_DAYS`
+   * only. The year window is needed because Reddit has no shorter window that starts at a
+   * date. A month window alone missed the second month of the Hermes search.
+   */
   private async searchRedditSource(symbol: string, company: string | null, extra: readonly string[]): Promise<{ info: SocialSourceInfo; posts: RawPost[] }> {
     const reddit = this.d.reddit;
     if (!reddit) return { info: OFF, posts: [] };
     try {
-      const once = async (window: RedditWindow) => {
-        const raw = await reddit.search(symbol, company, window, extra);
-        return { ...filterPosts(raw, symbol, company, MAX_REDDIT_POSTS), window };
-      };
-      let r = await once('month');
-      // Reddit is thin for most tickers: a longer window is better than nothing.
-      if (r.kept.length < MIN_REDDIT_POSTS) {
-        const year = await once('year').catch(() => null);
-        if (year && year.kept.length > r.kept.length) r = year;
-      }
+      const raw = await reddit.search(symbol, company, 'year', extra);
+      const since = this.d.now() - SOCIAL_WINDOW_SECONDS;
+      const recent = raw.filter((p) => p.createdAt >= since);
+      const r = filterPosts(recent, symbol, company, MAX_REDDIT_POSTS);
       return {
-        info: { status: 'ok', fetched: r.fetched, kept: r.kept.length, offTopic: r.offTopic, spam: r.spam, injection: r.injection, days: REDDIT_WINDOW_DAYS[r.window], subreddits: subredditCounts(r.kept) },
+        info: { status: 'ok', fetched: raw.length, kept: r.kept.length, offTopic: r.offTopic, spam: r.spam, injection: r.injection, days: SOCIAL_WINDOW_DAYS, subreddits: subredditCounts(r.kept) },
         posts: r.kept,
       };
     } catch (err) {
       this.d.warn?.({ source: 'reddit', status: (err as { status?: number }).status ?? 0 }, 'social source failed');
-      return { info: failed(REDDIT_WINDOW_DAYS.month), posts: [] };
+      return { info: failed(SOCIAL_WINDOW_DAYS), posts: [] };
     }
   }
 

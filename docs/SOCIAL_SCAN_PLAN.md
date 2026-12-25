@@ -43,13 +43,19 @@ No database. The result is kept in one JSON file.
 
 - `GET https://api.twitter.com/2/tweets/search/all` with `TWITTER_BEARER_TOKEN`. On 403 (no
   full-archive access), one retry with `/2/tweets/search/recent`.
-- Window: the last `SOCIAL_X_DAYS` (14) days. `end_time` is 20 s in the past (the API refuses
-  a later one).
-- `max_results=100`, one call, no pagination. Fields: `created_at`, `public_metrics`,
-  `author_id`, and the author's `username` and `public_metrics`.
-- Query: `($TICKER OR "Company") -is:retweet -WhatsApp -join lang:en`. For a ticker of 3
-  characters or fewer: `("$TICKER" stock OR "Company")`, because short tickers collide with
-  words and crypto tokens.
+- Window: the last 60 days (`SOCIAL_WINDOW_DAYS`). `end_time` is 20 s in the past (the API
+  refuses a later one).
+- Three calls, `max_results=100` each, no pagination. The results are merged by post id.
+  Fields: `created_at`, `public_metrics`, `author_id`, and the author's `username` and
+  `public_metrics`.
+- Queries (the stock part is `$TICKER OR "Company"`; a bare cashtag, never quoted):
+  - Broad: `($TICKER OR "Company") -is:retweet -WhatsApp -join lang:en`, plus the lesson queries.
+  - Catalyst: `($TICKER OR "Company") (earnings OR guidance OR FDA OR upgrade OR ...)`.
+  - Risk: `($TICKER OR "Company") (downgrade OR lawsuit OR recall OR weakness OR ...)`.
+- A quoted `"$ABT"` matches the word "abt" (about). That put 68 off-topic posts in 100 for
+  ABT. Do not quote the cashtag.
+- If the full archive refuses a call (403), that call retries the recent search, which
+  covers 7 days. `sources.x.days` shows the shortest window that answered.
 
 ### Reddit (`server/social/reddit.ts`)
 
@@ -58,8 +64,9 @@ No database. The result is kept in one JSON file.
 - `GET https://oauth.reddit.com/search.json`, `sort=relevance`, `limit=50`, without
   `restrict_sr` (it returns almost nothing).
 - Queries: `$TICKER`, `"Company"`, `Company stock`. The results are merged by post id.
-- Window: `t=month`. When fewer than 5 posts remain after the filter, the server searches
-  again with `t=year`. The result shows the window.
+- Window: one search with `t=year`, then the posts of the last 60 days. Reddit has no
+  date range, so the server filters by the post date. The month window alone missed the
+  second month of the Hermes search.
 
 ### Company name
 
@@ -75,7 +82,7 @@ From the FMP profile (`getOverview`). The server removes the legal suffix ("Inc.
 - **Cashtag baskets:** drop an X post with more than 5 cashtags.
 - **Templates:** drop a post when its text, without numbers and links, equals the text of an
   earlier post (the follower-farm pattern).
-- **Order:** X by `likes + retweets`, Reddit by `score + comments`. Keep the top 30 X posts
+- **Order:** X by `likes + retweets`, Reddit by `score + comments`. Keep the top 60 X posts
   and the top 20 Reddit posts.
 - **Filing bots:** a post from `r/SECWatch` or `r/MarketVibe` is marked `filing`. The skill
   treats it as filing data, not as crowd opinion.
