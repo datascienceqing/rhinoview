@@ -647,16 +647,24 @@ three `REDDIT_*` values are set. When false, the UI hides the social section.
 **Success:** `ApiResult<SocialScanResponse>` — `{ scan, cached }`. Only the "Social search"
 button of the AI panel calls this endpoint.
 
-- `scan.sources` has the counts that the server calculated: `fetched`, `kept` (real posts),
-  `offTopic`, `spam` (bot and promo posts removed), `days`, and `accounts` (X) or
-  `subreddits` (Reddit).
-- The model writes `signalQuality`, `strongest`, `bottomLine`, and the note claims.
+- `scan.sources` has one entry per source: `x`, `reddit`, `news`, and `analyst`. Each has the
+  counts that the server calculated: `fetched`, `kept` (real items), `offTopic`, `spam`
+  (bot and promo posts removed), `days`, and `accounts` (X) or `subreddits` (Reddit).
+- `news` items come from FMP `/news/stock` (label `News: <publisher>`). `analyst` items come
+  from FMP `/grades` and are rating changes only (label `Rating: <firm>`).
+- Every link has `{ source, url, label, date }`. `date` is `YYYY-MM-DD`. `url` is null for
+  an analyst item. The client shows the label and date for a null URL.
+- The model writes `signalQuality`, `strongest`, `bottomLine`, and the note claims. It writes
+  news and rating claims as reported news or rating changes, not as crowd opinion.
 
 - A scan of the last `SOCIAL_SCAN_TTL_SECONDS` (6 h) comes from the cache (`cached: true`),
   unless `refresh` is true. A cache hit makes no upstream call and does not count.
-- Otherwise the server searches X (three queries over 60 days: broad, catalyst, and risk) and
-  Reddit (one year search, then the posts of the last 60 days), filters the posts, and makes
-  one DeepSeek call with the `social-scan` skill. `sources.x.days` is 7 when X refused the full
+- Otherwise the server searches X (three queries over 60 days: broad, catalyst, and risk),
+  Reddit (one year search, then the posts of the last 60 days), FMP news, and FMP analyst
+  rating changes over the same 60 days. It filters the items and makes one DeepSeek call with
+  the `social-scan` skill. The news and rating calls add FMP requests per scan. Without
+  `FMP_API_KEY`, the analyst source is `off`. News comes from the fundamentals provider, so
+  with `DATA_PROVIDER=synthetic` the news source reports `failed` for a real ticker. `sources.x.days` is 7 when X refused the full
   archive and the recent search answered.
 - A failure of one source is not a failure of the scan: that source gets `status: 'failed'`.
   When no source gives a post, the scan has no notes and makes no DeepSeek call.

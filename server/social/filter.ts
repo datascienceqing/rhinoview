@@ -11,8 +11,9 @@ export interface RawPost {
   source: SocialSource;
   /** The upstream id. Unique inside one source. */
   id: string;
-  url: string;
-  /** `@user` or `r/sub`. */
+  /** The link. Null for an analyst rating, which has none. */
+  url: string | null;
+  /** `@user`, `r/sub`, `News: <publisher>`, or `Rating: <firm>`. */
   label: string;
   /** Unix seconds. */
   createdAt: number;
@@ -103,13 +104,13 @@ export interface FilterResult {
 }
 
 /**
- * The filters, in order: injection, relevance, crypto spam, cashtag baskets (X), and templates. Then the
- * most engaged posts first, at most `limit`. Relevant posts after the limit are not counted
- * as spam.
+ * The filters, in order: injection, relevance, crypto spam, cashtag baskets (X), and templates. Then
+ * at most `limit` posts, chosen by `selectPosts`. Relevant posts that the limit cuts are not
+ * counted as spam.
  */
 export function filterPosts(posts: readonly RawPost[], symbol: string, company: string | null, limit: number): FilterResult {
   const seen = new Set<string>();
-  const kept: RawPost[] = [];
+  const survivors: RawPost[] = [];
   let offTopic = 0;
   let spam = 0;
   let injection = 0;
@@ -137,9 +138,57 @@ export function filterPosts(posts: readonly RawPost[], symbol: string, company: 
       }
       seen.add(key);
     }
-    if (kept.length < limit) kept.push(p);
+    survivors.push(p);
   }
-  return { kept, fetched: posts.length, offTopic, spam, injection };
+  return { kept: selectPosts(survivors, limit), fetched: posts.length, offTopic, spam, injection };
+}
+
+/**
+ * A feed that the provider already filters to the symbol (FMP news for the symbol). Its items
+ * can say only "Abbott", so the relevance test would drop real news. The injection test, the
+ * copy test, and the limit still apply.
+ */
+export function filterFeed(items: readonly RawPost[], limit: number): FilterResult {
+  const seen = new Set<string>();
+  const survivors: RawPost[] = [];
+  let spam = 0;
+  let injection = 0;
+  for (const raw of [...items].sort((a, b) => b.createdAt - a.createdAt)) {
+    const p = { ...raw, text: cleanText(raw.text) };
+    if (looksLikeInjection(p.text)) {
+      injection++;
+      continue;
+    }
+    const key = templateKey(p.text);
+    if (key.length > 0) {
+      if (seen.has(key)) {
+        spam++;
+        continue;
+      }
+      seen.add(key);
+    }
+    survivors.push(p);
+  }
+  return { kept: selectPosts(survivors, limit), fetched: items.length, offTopic: 0, spam, injection };
+}
+
+/** The share of the limit that goes to the newest posts. A new post has little engagement yet. */
+const RECENT_SHARE = 1 / 3;
+
+/**
+ * At most `limit` posts. A third of the slots go to the newest posts, so a fresh post is not
+ * dropped for a low score. The rest go to the most engaged posts. The input order is kept.
+ */
+export function selectPosts(posts: readonly RawPost[], limit: number): RawPost[] {
+  if (posts.length <= limit) return [...posts];
+  const newest = [...posts].sort((a, b) => b.createdAt - a.createdAt).slice(0, Math.floor(limit * RECENT_SHARE));
+  const chosen = new Set<RawPost>(newest);
+  // The input is in engagement order, so the rest are the most engaged posts.
+  for (const p of posts) {
+    if (chosen.size >= limit) break;
+    chosen.add(p);
+  }
+  return posts.filter((p) => chosen.has(p));
 }
 
 /** The subreddits of the kept posts, most posts first, at most `max`. */

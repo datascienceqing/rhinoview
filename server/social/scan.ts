@@ -14,12 +14,19 @@ import { DailyCounter } from '../routes/dailyCounter';
 import { ApiFailure } from '../provider/errors';
 import type { FundamentalsProvider } from '../fundamentals/types';
 import type { SocialCache } from './cache';
-import { MAX_REDDIT_POSTS, MAX_X_POSTS, SOCIAL_WINDOW_DAYS, accountCount, companyStem, filterPosts, isFilingPost, subredditCounts } from './filter';
+import { MAX_REDDIT_POSTS, MAX_X_POSTS, SOCIAL_WINDOW_DAYS, accountCount, companyStem, filterFeed, filterPosts, isFilingPost, subredditCounts } from './filter';
+
+/** Most news articles and rating changes that the model gets. */
+export const MAX_NEWS_ITEMS = 15;
+export const MAX_RATING_ITEMS = 15;
 import type { RawPost } from './filter';
 import type { RedditClient } from './reddit';
 import { searchX } from './x';
 import type { SocialFetch } from './x';
-import { isAllowedPostUrl, isSafeLine } from './guard';
+import { isAllowedItemUrl, isSafeLine } from './guard';
+import { newsItems } from './news';
+import { analystItems, fetchGrades } from './analyst';
+import type { GradesSource } from './analyst';
 import { MAX_LESSON_QUERIES, checkLesson, isSafeQuery } from './lessons';
 import type { LessonsStore } from './lessons';
 
@@ -34,6 +41,8 @@ export interface SocialScannerDeps {
   xToken: string | null;
   /** Null: Reddit is off. */
   reddit: RedditClient | null;
+  /** FMP `/grades` for the analyst items. Null: the analyst items are off. News comes from `fundamentals`. */
+  grades?: GradesSource | null;
   client: ChatClient;
   fundamentals: FundamentalsProvider;
   cache: SocialCache;
@@ -102,7 +111,9 @@ export function resolveNotes(out: ModelOutput, posts: readonly IdentifiedPost[],
     const links: SocialLink[] = [];
     for (const id of n.postIds) {
       const p = byRef.get(id.trim());
-      if (p && isAllowedPostUrl(p.url) && !links.some((l) => l.url === p.url)) links.push({ source: p.source, url: p.url, label: p.label });
+      if (p && isAllowedItemUrl(p.source, p.url) && !links.some((l) => l.url === p.url && l.label === p.label)) {
+        links.push({ source: p.source, url: p.url, label: p.label, date: day(p.createdAt) });
+      }
       if (links.length >= MAX_LINKS) break;
     }
     const claim = n.claim.trim().replace(/\s+/g, ' ');
@@ -222,21 +233,60 @@ export class SocialScanner {
     }
   }
 
+  /** FMP news of the window, from the fundamentals provider (the same call as the News tab). */
+  private async searchNewsSource(symbol: string): Promise<{ info: SocialSourceInfo; posts: RawPost[] }> {
+    const f = this.d.fundamentals;
+    if (!f.available) return { info: OFF, posts: [] };
+    try {
+      const since = this.d.now() - SOCIAL_WINDOW_SECONDS;
+      const raw = newsItems((await f.getNews(symbol)).articles, since);
+      const r = filterFeed(raw, MAX_NEWS_ITEMS);
+      return { info: { status: 'ok', fetched: raw.length, kept: r.kept.length, offTopic: r.offTopic, spam: r.spam, injection: r.injection, days: SOCIAL_WINDOW_DAYS }, posts: r.kept };
+    } catch (err) {
+      this.d.warn?.({ source: 'news', status: (err as { status?: number }).status ?? 0 }, 'social source failed');
+      return { info: failed(SOCIAL_WINDOW_DAYS), posts: [] };
+    }
+  }
+
+  /** FMP rating changes of the window (upgrades, downgrades, initiations). */
+  private async searchAnalystSource(symbol: string, company: string | null): Promise<{ info: SocialSourceInfo; posts: RawPost[] }> {
+    const g = this.d.grades;
+    if (!g) return { info: OFF, posts: [] };
+    try {
+      const rows = await fetchGrades(g, symbol);
+      const since = this.d.now() - SOCIAL_WINDOW_SECONDS;
+      const raw = analystItems(rows, symbol, since);
+      const r = filterPosts(raw, symbol, company, MAX_RATING_ITEMS);
+      return { info: { status: 'ok', fetched: rows.length, kept: r.kept.length, offTopic: r.offTopic, spam: r.spam, injection: r.injection, days: SOCIAL_WINDOW_DAYS }, posts: r.kept };
+    } catch (err) {
+      this.d.warn?.({ source: 'analyst', status: (err as { status?: number }).status ?? 0 }, 'social source failed');
+      return { info: failed(SOCIAL_WINDOW_DAYS), posts: [] };
+    }
+  }
+
   private async run(symbol: string): Promise<SocialScanResponse> {
     const company = await this.companyName(symbol);
     const lessons = this.d.lessons?.list(symbol) ?? [];
     // The queries were checked when the lessons were saved; check again, the company can differ.
     const extra = [...new Set(lessons.flatMap((l) => l.queries))].filter((q) => isSafeQuery(q, symbol, company)).slice(0, MAX_LESSON_QUERIES);
-    const [x, reddit] = await Promise.all([this.searchXSource(symbol, company, extra), this.searchRedditSource(symbol, company, extra)]);
-    const sources = { x: x.info, reddit: reddit.info };
-    const on = [x.info, reddit.info].filter((i) => i.status !== 'off');
-    if (on.length > 0 && on.every((i) => i.status === 'failed')) {
+    const [x, reddit, news, analyst] = await Promise.all([
+      this.searchXSource(symbol, company, extra),
+      this.searchRedditSource(symbol, company, extra),
+      this.searchNewsSource(symbol),
+      this.searchAnalystSource(symbol, company),
+    ]);
+    const sources = { x: x.info, reddit: reddit.info, news: news.info, analyst: analyst.info };
+    const on = [x.info, reddit.info, news.info, analyst.info].filter((i) => i.status !== 'off');
+    // The social sources decide the failure: news and ratings alone are not a reason to fail.
+    if (on.length > 0 && [x.info, reddit.info].filter((i) => i.status !== 'off').every((i) => i.status === 'failed') && [news.info, analyst.info].every((i) => i.status !== 'ok')) {
       throw new ApiFailure('UPSTREAM_ERROR', 'X and Reddit did not answer. Try again later.');
     }
 
     const posts: IdentifiedPost[] = [
       ...x.posts.map((p, i) => ({ ...p, ref: `x${i + 1}` })),
       ...reddit.posts.map((p, i) => ({ ...p, ref: `r${i + 1}` })),
+      ...news.posts.map((p, i) => ({ ...p, ref: `n${i + 1}` })),
+      ...analyst.posts.map((p, i) => ({ ...p, ref: `a${i + 1}` })),
     ];
     const now = this.d.now();
     let scan: SocialScan;

@@ -130,8 +130,8 @@ describe('resolveNotes', () => {
     ])), posts, '2026-12-10');
     expect(r.dropped).toBe(1);
     expect(r.notes).toEqual([{ kind: 'catalyst', date: '2026-12-01', claim: 'A', links: [
-      { source: 'x', url: 'https://x.com/a/status/1', label: '@a' },
-      { source: 'reddit', url: 'https://www.reddit.com/r/s/p', label: 'r/s' },
+      { source: 'x', url: 'https://x.com/a/status/1', label: '@a', date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+      { source: 'reddit', url: 'https://www.reddit.com/r/s/p', label: 'r/s', date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
     ] }]);
   });
 
@@ -251,8 +251,10 @@ describe('socialFacts', () => {
     sources: {
       x: { status: 'ok' as const, fetched: 100, kept: 30, offTopic: 20, spam: 50, injection: 0, days: 14, accounts: 24 },
       reddit: { status: 'ok' as const, fetched: 40, kept: 5, offTopic: 30, spam: 5, injection: 0, days: 365, subreddits: [{ name: 'stocks', posts: 3 }, { name: 'wallstreetbets', posts: 2 }] },
+      news: { status: 'off' as const, fetched: 0, kept: 0, offTopic: 0, spam: 0, injection: 0, days: 0 },
+      analyst: { status: 'off' as const, fetched: 0, kept: 0, offTopic: 0, spam: 0, injection: 0, days: 0 },
     },
-    notes: [{ kind: 'risk' as const, date: '2026-12-09', claim: 'c', links: [{ source: 'x' as const, url: 'https://x.com/a/status/1', label: '@a' }] }],
+    notes: [{ kind: 'risk' as const, date: '2026-12-09', claim: 'c', links: [{ source: 'x' as const, url: 'https://x.com/a/status/1', label: '@a', date: '2026-12-09' }] }],
   };
 
   it('gives the notes without URLs', () => {
