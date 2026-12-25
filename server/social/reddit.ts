@@ -8,7 +8,6 @@ import { SourceError, fetchWithTimeout } from './x';
 import type { SocialFetch } from './x';
 
 export type RedditWindow = 'month' | 'year';
-export const REDDIT_WINDOW_DAYS: Record<RedditWindow, number> = { month: 30, year: 365 };
 
 export interface RedditOptions {
   clientId: string;

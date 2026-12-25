@@ -11,7 +11,7 @@ import { memoryLessonsStore } from './lessons';
 import { RedditClient } from './reddit';
 import { SocialScanner, parseModelJson, resolveNotes } from './scan';
 import type { IdentifiedPost } from './scan';
-import { xQuery } from './x';
+import { xQuery, xQueries, X_CATALYST_TERMS, X_RISK_TERMS } from './x';
 import type { SocialFetch } from './x';
 
 const NOW = 1_797_000_000; // 2026-12-11 UTC
@@ -41,7 +41,7 @@ function fakeFetch(opts: { x?: Response | (() => Response); reddit?: Partial<Rec
 
 const tweet = (id: string, text: string, likes = 1) => ({ id, text, created_at: '2026-12-09T15:00:00Z', author_id: 'u1', public_metrics: { like_count: likes, retweet_count: 0 } });
 const xBody = (tweets: ReturnType<typeof tweet>[]) => json({ data: tweets, includes: { users: [{ id: 'u1', username: 'trader', public_metrics: { followers_count: 900 } }] } });
-const redditPost = (id: string, title: string) => ({ id, subreddit: 'stocks', title, selftext: '', score: 10, num_comments: 2, permalink: `/r/stocks/comments/${id}/x/`, created_utc: NOW - 86_400 });
+const redditPost = (id: string, title: string, age = 86_400) => ({ id, subreddit: 'stocks', title, selftext: '', score: 10, num_comments: 2, permalink: `/r/stocks/comments/${id}/x/`, created_utc: NOW - age });
 
 function fakeClient(answer: string): ChatClient & { calls: number; lastUser: string } {
   const c = {
@@ -83,8 +83,26 @@ describe('xQuery', () => {
     expect(xQuery('nvda', 'NVIDIA')).toBe('($NVDA OR "NVIDIA") -is:retweet -WhatsApp -join lang:en');
   });
 
-  it('adds "stock" to a short ticker', () => {
-    expect(xQuery('GM', null)).toBe('("$GM" stock) -is:retweet -WhatsApp -join lang:en');
+  it('uses a bare cashtag for a short ticker, so the word "abt" does not match', () => {
+    expect(xQuery('ABT', 'Abbott Laboratories')).toBe('($ABT OR "Abbott Laboratories") -is:retweet -WhatsApp -join lang:en');
+    expect(xQuery('GM', null)).toBe('($GM) -is:retweet -WhatsApp -join lang:en');
+  });
+});
+
+describe('xQueries', () => {
+  it('makes a broad, a catalyst, and a risk query for the same stock', () => {
+    const [broad, catalyst, risk] = xQueries('ABT', 'Abbott Laboratories');
+    expect(broad).toBe('($ABT OR "Abbott Laboratories") -is:retweet -WhatsApp -join lang:en');
+    expect(catalyst).toBe(`($ABT OR "Abbott Laboratories") (${X_CATALYST_TERMS}) -is:retweet -WhatsApp -join lang:en`);
+    expect(risk).toBe(`($ABT OR "Abbott Laboratories") (${X_RISK_TERMS}) -is:retweet -WhatsApp -join lang:en`);
+  });
+
+  it('adds lesson queries to all three queries', () => {
+    const [broad, catalyst, risk] = xQueries('LITE', 'Lumentum Holdings', ['Lumentum stock', '$GOOGL']);
+    expect(broad).toContain('OR "Lumentum stock" OR $GOOGL');
+    expect(catalyst).toContain('earnings OR');
+    expect(catalyst).toContain('OR "Lumentum stock" OR $GOOGL');
+    expect(risk).toContain('OR "Lumentum stock" OR $GOOGL');
   });
 });
 
@@ -131,7 +149,7 @@ describe('SocialScanner', () => {
     const calls: Calls = { urls: [] };
     const client = fakeClient(answer([{ kind: 'catalyst', date: '2026-12-09', claim: 'Posts say guidance was raised.', postIds: ['x1'] }]));
     const s = scanner({
-      fetch: fakeFetch({ x: xBody([tweet('11', '$NVDA guidance raised', 9), tweet('12', 'unrelated')]), reddit: { month: [redditPost('p1', 'NVIDIA DD'), redditPost('p2', 'cats')] } }, calls),
+      fetch: fakeFetch({ x: xBody([tweet('11', '$NVDA guidance raised', 9), tweet('12', 'unrelated')]), reddit: { year: [redditPost('p1', 'NVIDIA DD'), redditPost('p2', 'cats')] } }, calls),
       client,
       fundamentals: fundamentals('NVIDIA Corporation'),
     });
@@ -140,12 +158,14 @@ describe('SocialScanner', () => {
     expect(first.cached).toBe(false);
     expect(first.scan?.company).toBe('NVIDIA');
     expect(first.scan?.notes[0]?.links[0]?.url).toBe('https://x.com/trader/status/11');
-    expect(first.scan?.sources.x).toEqual({ status: 'ok', fetched: 2, kept: 1, offTopic: 1, spam: 0, injection: 0, days: 14, accounts: 1 });
+    expect(first.scan?.sources.x).toEqual({ status: 'ok', fetched: 2, kept: 1, offTopic: 1, spam: 0, injection: 0, days: 60, accounts: 1 });
     expect(first.scan?.sources.reddit.subreddits).toEqual([{ name: 'stocks', posts: 1 }]);
     expect(first.scan?.bottomLine).toEqual({ bull: 'AI demand.', bear: null });
-    // One relevant Reddit post: fewer than 5, so the year window was searched too.
-    expect(calls.urls.some((u) => u.includes('t=year'))).toBe(true);
-    expect(first.scan?.sources.reddit.kept).toBe(1);
+    // Reddit: one year search, then the 60-day filter.
+    expect(calls.urls.filter((u) => u.includes('oauth.reddit.com')).map((u) => new URL(u).searchParams.get('t'))).toEqual(['year', 'year', 'year']);
+    expect(first.scan?.sources.reddit).toMatchObject({ kept: 1, days: 60 });
+    // Three X queries, one per kind of search.
+    expect(calls.urls.filter((u) => u.includes('api.twitter.com'))).toHaveLength(3);
 
     const input = JSON.parse(client.lastUser) as { posts: { id: string; text: string }[] };
     expect(input.posts.map((p) => p.id)).toEqual(['x1', 'r1']);
@@ -173,9 +193,20 @@ describe('SocialScanner', () => {
     expect(r.scan?.notes).toEqual([]);
   });
 
+  it('drops a Reddit post older than the 60-day window', async () => {
+    const client = fakeClient(answer([]));
+    const s = scanner({
+      fetch: fakeFetch({ x: json({ data: [] }), reddit: { year: [redditPost('new', '$NVDA DD'), redditPost('old', '$NVDA DD from last year', 120 * 86_400)] } }, { urls: [] }),
+      client,
+    });
+    const r = await s.scan('NVDA', false);
+    expect(r.scan?.sources.reddit.kept).toBe(1);
+    expect(r.scan?.sources.reddit.days).toBe(60);
+  });
+
   it('marks a failed source and goes on with the other one', async () => {
     const client = fakeClient(answer([]));
-    const s = scanner({ fetch: fakeFetch({ x: json({ title: 'Unauthorized' }, 401), reddit: { month: [redditPost('p1', '$NVDA DD')] } }, { urls: [] }), client });
+    const s = scanner({ fetch: fakeFetch({ x: json({ title: 'Unauthorized' }, 401), reddit: { year: [redditPost('p1', '$NVDA DD')] } }, { urls: [] }), client });
     const r = await s.scan('NVDA', false);
     expect(r.scan?.sources.x.status).toBe('failed');
     expect(r.scan?.sources.reddit.status).toBe('ok');
@@ -186,14 +217,17 @@ describe('SocialScanner', () => {
     await expect(s.scan('NVDA', false)).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
   });
 
-  it('uses the recent search when the full archive is refused', async () => {
+  it('uses the recent search when the full archive is refused, and reports the shorter window', async () => {
     const calls: Calls = { urls: [] };
     let n = 0;
     const x = () => (n++ === 0 ? json({}, 403) : xBody([tweet('1', '$NVDA up')]));
     const s = scanner({ fetch: fakeFetch({ x }, calls), client: fakeClient(answer([])), reddit: false });
     const r = await s.scan('NVDA', false);
-    expect(calls.urls.filter((u) => u.includes('twitter')).map((u) => new URL(u).pathname)).toEqual(['/2/tweets/search/all', '/2/tweets/search/recent']);
+    // Three queries run at once; only the one that was refused retries the recent search.
+    const paths = calls.urls.filter((u) => u.includes('twitter')).map((u) => new URL(u).pathname).sort();
+    expect(paths).toEqual(['/2/tweets/search/all', '/2/tweets/search/all', '/2/tweets/search/all', '/2/tweets/search/recent']);
     expect(r.scan?.sources.x.status).toBe('ok');
+    expect(r.scan?.sources.x.days).toBe(7);
   });
 
   it('stops at the daily limit, and a cache hit does not count', async () => {

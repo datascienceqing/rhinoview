@@ -654,8 +654,10 @@ button of the AI panel calls this endpoint.
 
 - A scan of the last `SOCIAL_SCAN_TTL_SECONDS` (6 h) comes from the cache (`cached: true`),
   unless `refresh` is true. A cache hit makes no upstream call and does not count.
-- Otherwise the server searches X (14 days) and Reddit (1 month, then 1 year when fewer than 5
-  posts remain), filters the posts, and makes one DeepSeek call with the `social-scan` skill.
+- Otherwise the server searches X (three queries over 60 days: broad, catalyst, and risk) and
+  Reddit (one year search, then the posts of the last 60 days), filters the posts, and makes
+  one DeepSeek call with the `social-scan` skill. `sources.x.days` is 7 when X refused the full
+  archive and the recent search answered.
 - A failure of one source is not a failure of the scan: that source gets `status: 'failed'`.
   When no source gives a post, the scan has no notes and makes no DeepSeek call.
 - A note that names no fetched post is dropped and counted in `dropped`.

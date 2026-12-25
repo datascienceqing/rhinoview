@@ -28,10 +28,13 @@ export interface RawPost {
 /** Posts that a filing bot made: real data, but not crowd opinion. */
 export const FILING_SUBREDDITS = new Set(['secwatch', 'marketvibe']);
 
-export const MAX_X_POSTS = 30;
+/**
+ * The window of a scan, in days. Two months matches the Hermes catalyst and risk searches
+ * that the user compared. X and Reddit both keep only posts from this window.
+ */
+export const SOCIAL_WINDOW_DAYS = 60;
+export const MAX_X_POSTS = 60;
 export const MAX_REDDIT_POSTS = 20;
-/** Fewer Reddit posts than this after the filters: search again with the year window. */
-export const MIN_REDDIT_POSTS = 5;
 const MAX_CASHTAGS = 5;
 
 const LEGAL_SUFFIX = /[,\s]+(inc\.?|incorporated|corp\.?|corporation|co\.?|company|ltd\.?|limited|plc|holdings?|group|n\.v\.|s\.a\.|ag|se|class [a-c]|common stock|ordinary shares|adr)$/i;
